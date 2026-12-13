@@ -21,6 +21,10 @@ CATALOGUE = "https://susbolaget.emrik.org/v1"
 USER_AGENT = "Vinkoll/0.1"
 TIMEOUT = 8
 MAX_BYTES = 4 * 1024 * 1024
+# The image host answers the bare address from a product's ``images`` list with 404, so the
+# size and file type must be part of the address.
+IMAGE_VARIANT = "_800.jpg"
+IMAGE_HOST = "product-cdn.systembolaget.se"
 PAGE_SIZE = 10
 WINE_CATEGORY = "Vin"
 SEARCH_TTL = 600
@@ -64,6 +68,7 @@ class Product:
     vintage: int | None
     grapes: tuple[str, ...]
     price: Decimal | None
+    image_url: str = ""
 
 
 @dataclass(frozen=True)
@@ -222,7 +227,28 @@ def _product(row):
         vintage=_number(row.get("vintage")),
         grapes=tuple(_text(grape) for grape in row.get("grapes") or ()),
         price=_decimal(row.get("price")),
+        image_url=_image_url(row),
     )
+
+
+def _image_url(row):
+    images = row.get("images")
+    if isinstance(images, list) and images and isinstance(images[0], dict):
+        base = _text(images[0].get("imageUrl"))
+        if base:
+            return base + IMAGE_VARIANT
+    return ""
+
+
+def product_image(url):
+    """One bounded image download. Only the provider's image host may be fetched."""
+    parts = urllib.parse.urlsplit(url or "")
+    if parts.scheme != "https" or parts.hostname != IMAGE_HOST:
+        raise ProviderError("malformed")
+    status, body = request(url)
+    if status != 200 or not body:
+        raise ProviderError("unavailable")
+    return body
 
 
 def _text(value):

@@ -13,7 +13,7 @@ The interface is Swedish and works on phones and desktops. Every active account 
 ## Features
 
 - Wine profiles with producer, origin, grapes, bottle size, general notes, and optional Systembolaget product links.
-- Systembolaget search and import by name, producer, article number or product link, with one row per wine and a package-size choice, an editable preview and duplicate detection. The retail price is kept separate from the price paid per bottle.
+- Systembolaget search and import by name, producer, article number or product link, with one row per wine and a package-size choice, an editable preview and duplicate detection. The retail price is kept separate from the price paid per bottle. An imported profile keeps a private copy of the product image; an uploaded photo is shown instead and is never replaced by provider data.
 - Individual bottles with a vintage, storage location, and purchase price.
 - Location-filtered cellar views, bottle consumption, corrections, and moves.
 - Local search across saved names, producers, origins, grapes and article numbers.
@@ -28,7 +28,7 @@ Inventory changes and their history are saved together. Retrying a bottle additi
 
 ## Scope and limitations
 
-Vinkoll is intended for private, trusted use behind an HTTPS reverse proxy, with accounts only for the household or small group sharing the cellar. Live Systembolaget store availability checks are planned but not part of the application yet; the preferred store is currently a name and ID. Search and import need outbound internet access, and every cellar screen keeps working without it. A versioned image and release channel, scheduled backups, and a NAS deployment guide are planned. See [docs/usage.md](docs/usage.md) for current screen behavior.
+Vinkoll is intended for private, trusted use behind an HTTPS reverse proxy, with accounts only for the household or small group sharing the cellar. Live Systembolaget store availability checks are planned but not part of the application yet; the preferred store is currently a name and ID. Search and import need outbound internet access, and every cellar screen keeps working without it. An imported product image is a local copy fetched once from Systembolaget; no licence to redistribute supplier images has been reviewed, so nothing exports or republishes it. A versioned image and release channel, scheduled backups, and a NAS deployment guide are planned. See [docs/usage.md](docs/usage.md) for current screen behavior.
 
 ## Requirements
 

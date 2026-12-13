@@ -11,6 +11,7 @@ import pillow_heif
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import transaction
 from django.utils.translation import gettext as _
 from PIL import Image, ImageOps, UnidentifiedImageError
@@ -84,43 +85,77 @@ def prepare_image(upload):
 
 
 def save_wine_form(form):
-    """Clean up every new file if storage or the database fails; retain the old photo."""
-    files = []
-    attempted = []
+    """The form save and its photo land together; a failure keeps the previous photo."""
+    prepared = form.cleaned_data.get("photo")
+    files, attempted = write_files(prepared) if prepared else ([], [])
     try:
-        prepared = form.cleaned_data.get("photo")
-        if prepared:
-            prefix = f"wines/{uuid4().hex}"
-            for field, data, extension in (
-                ("original", prepared.original, FORMATS[prepared.format]),
-                ("display", prepared.display, "webp"),
-                ("thumbnail", prepared.thumbnail, "webp"),
-            ):
-                path = f"{prefix}/{field}.{extension}"
-                attempted.append(path)
-                name = default_storage.save(path, ContentFile(data))
-                if name != path:
-                    attempted.append(name)
-                files.append((field, name, hashlib.sha256(data).hexdigest()))
         with transaction.atomic():
             wine = form.save()
             if prepared or form.cleaned_data.get("remove_photo"):
                 WineImage.objects.filter(wine=wine, source="user", active=True).update(active=False)
             if prepared:
-                WineImage.objects.create(
-                    wine=wine,
-                    source="user",
-                    original_format=prepared.format,
-                    original_bytes=len(prepared.original),
-                    width=prepared.width,
-                    height=prepared.height,
-                    checksums={field: checksum for field, _, checksum in files},
-                    **{field: name for field, name, _ in files},
-                )
+                create_image_row(wine, prepared, "user", "", files)
         return wine
     except Exception:
         delete_files(attempted)
         raise
+
+
+def write_files(prepared):
+    """Store the three derivatives and return their row fields; the write lock stays untouched."""
+    prefix = f"wines/{uuid4().hex}"
+    files = []
+    attempted = []
+    try:
+        for field, data, extension in (
+            ("original", prepared.original, FORMATS[prepared.format]),
+            ("display", prepared.display, "webp"),
+            ("thumbnail", prepared.thumbnail, "webp"),
+        ):
+            path = f"{prefix}/{field}.{extension}"
+            attempted.append(path)
+            name = default_storage.save(path, ContentFile(data))
+            if name != path:
+                attempted.append(name)
+            files.append((field, name, hashlib.sha256(data).hexdigest()))
+    except Exception:
+        delete_files(attempted)
+        raise
+    return files, attempted
+
+
+def create_image_row(wine, prepared, source, source_url, files):
+    """Replace the active image of one source; only this row decides which image is shown."""
+    WineImage.objects.filter(wine=wine, source=source, active=True).update(active=False)
+    return WineImage.objects.create(
+        wine=wine,
+        source=source,
+        source_url=source_url,
+        original_format=prepared.format,
+        original_bytes=len(prepared.original),
+        width=prepared.width,
+        height=prepared.height,
+        checksums={field: checksum for field, _, checksum in files},
+        **{field: name for field, name, _ in files},
+    )
+
+
+def import_wine_image(wine, data, source_url):
+    """An imported image is optional: one that cannot be read or stored never fails the save."""
+    try:
+        prepared = prepare_image(SimpleUploadedFile("product-image", data))
+    except ValidationError:
+        logger.warning("Skipped an unreadable imported image for wine %s", wine.pk)
+        return None
+    attempted = []
+    try:
+        files, attempted = write_files(prepared)
+        with transaction.atomic():
+            return create_image_row(wine, prepared, "imported", source_url, files)
+    except Exception:
+        delete_files(attempted)
+        logger.exception("Could not store the imported image for wine %s", wine.pk)
+        return None
 
 
 def delete_files(names):

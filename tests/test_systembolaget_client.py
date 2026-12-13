@@ -137,11 +137,52 @@ def test_detail_is_cached_and_a_404_is_unknown(monkeypatch):
     detail = client.product("9900101")
     assert detail.article_number == "9900101"
     assert detail.volume_ml == 750
+    assert detail.image_url == (
+        "https://product-cdn.systembolaget.se/productimages/900001/900001_800.jpg"
+    )
     assert client.product("9900101") is detail
     assert len(calls) == 1
     assert client.product("777000000000") is None
     with pytest.raises(ValueError):
         client.product("not-a-number")
+
+
+def test_a_search_row_without_images_has_no_image_url(monkeypatch):
+    install(monkeypatch, search_handler)
+    assert [item.image_url for item in client.search("99001").products] == ["", ""]
+
+
+def test_product_image_downloads_only_from_the_provider_host(monkeypatch):
+    url = "https://product-cdn.systembolaget.se/productimages/900001/900001_800.jpg"
+    calls = install(monkeypatch, lambda request: (200, b"synthetic-image-bytes"))
+    assert client.product_image(url) == b"synthetic-image-bytes"
+    assert calls[0].full_url == url
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://product-cdn.systembolaget.se/productimages/900001/900001_800.jpg",
+        "https://example.test/productimages/900001/900001_800.jpg",
+        "https://product-cdn.systembolaget.se.example.test/900001_800.jpg",
+        "",
+    ],
+)
+def test_product_image_refuses_any_other_address(monkeypatch, url):
+    calls = install(monkeypatch, lambda request: (200, b"synthetic-image-bytes"))
+    with pytest.raises(client.ProviderError) as error:
+        client.product_image(url)
+    assert error.value.reason == "malformed"
+    assert calls == []
+
+
+def test_a_missing_image_is_an_outage_not_an_empty_image(monkeypatch):
+    install(monkeypatch, lambda request: (404, b""))
+    with pytest.raises(client.ProviderError) as error:
+        client.product_image(
+            "https://product-cdn.systembolaget.se/productimages/900001/900001_800.jpg"
+        )
+    assert error.value.reason == "unavailable"
 
 
 def test_an_unknown_article_is_asked_again_instead_of_remembered(monkeypatch):

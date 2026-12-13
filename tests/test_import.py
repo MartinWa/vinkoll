@@ -1,12 +1,15 @@
 """The import screen: wine-only results, package choice, preview and profile save."""
 
+import io
 import re
 from dataclasses import replace
 from decimal import Decimal
 
 import pytest
+from django.core.files.uploadedfile import SimpleUploadedFile
+from PIL import Image
 
-from cellar.models import Wine
+from cellar.models import Wine, WineImage
 from integrations.systembolaget import client as provider
 from integrations.systembolaget.client import Product, ProviderError, SearchPage
 
@@ -37,6 +40,30 @@ def search_page(*products):
 def signed_in(client, actor):
     client.force_login(actor)
     return client
+
+
+@pytest.fixture(autouse=True)
+def private_media(settings, tmp_path):
+    settings.MEDIA_ROOT = tmp_path / "media"
+    return settings.MEDIA_ROOT
+
+
+IMAGE_URL = "https://product-cdn.systembolaget.se/productimages/900001/900001_800.jpg"
+IMPORT_FORM = {
+    "article_number": "9900101",
+    "name": "Synthetic Estate",
+    "producer": "Synthetic Producer",
+    "wine_type": Wine.Type.RED,
+    "volume_ml": 750,
+    "grapes_text": "Corvina, Rondinella",
+    "notes": "",
+}
+
+
+def product_image_bytes():
+    output = io.BytesIO()
+    Image.new("RGB", (60, 90), (90, 40, 60)).save(output, "PNG")
+    return output.getvalue()
 
 
 def test_search_shows_one_row_per_wine_with_a_size_choice(signed_in, monkeypatch):
@@ -207,3 +234,71 @@ def test_results_paging_follows_the_provider(signed_in, monkeypatch):
     assert seen[-1] == ("Synthetic", 2)
     assert "Nästa sida" not in second
     assert "page=1" in second and "Föregående sida" in second
+
+
+def imported_product():
+    return replace(synthetic(), image_url=IMAGE_URL)
+
+
+def test_saving_an_import_keeps_a_private_copy_of_the_product_image(
+    signed_in, monkeypatch, private_media
+):
+    data = product_image_bytes()
+    monkeypatch.setattr(provider, "product", lambda article: imported_product())
+    monkeypatch.setattr(provider, "product_image", lambda url: data)
+    response = signed_in.post("/wines/import/", IMPORT_FORM)
+    wine = Wine.objects.get(article_number="9900101")
+    image = wine.images.get()
+    assert response.status_code == 302
+    assert image.source == "imported" and image.source_url == IMAGE_URL
+    assert (private_media / image.original.name).read_bytes() == data
+    detail = signed_in.get(f"/wines/{wine.pk}/").content.decode()
+    assert f"/images/{image.pk}/display/" in detail
+
+
+def test_an_unavailable_image_never_blocks_the_save(signed_in, monkeypatch):
+    def unavailable(url):
+        raise ProviderError("unavailable")
+
+    monkeypatch.setattr(provider, "product", lambda article: imported_product())
+    monkeypatch.setattr(provider, "product_image", unavailable)
+    response = signed_in.post("/wines/import/", IMPORT_FORM)
+    wine = Wine.objects.get(article_number="9900101")
+    assert response.status_code == 302
+    assert wine.retail_price == Decimal("129.50")
+    assert not WineImage.objects.exists()
+
+
+def test_an_unreadable_image_never_blocks_the_save(signed_in, monkeypatch):
+    monkeypatch.setattr(provider, "product", lambda article: imported_product())
+    monkeypatch.setattr(provider, "product_image", lambda url: b"not an image")
+    response = signed_in.post("/wines/import/", IMPORT_FORM)
+    assert response.status_code == 302
+    assert Wine.objects.filter(article_number="9900101").exists()
+    assert not WineImage.objects.exists()
+
+
+def test_an_uploaded_photo_is_never_replaced_by_the_product_image(signed_in, monkeypatch):
+    def unexpected(url):
+        pytest.fail("the product image must not be fetched when a photo is uploaded")
+
+    monkeypatch.setattr(provider, "product", lambda article: imported_product())
+    monkeypatch.setattr(provider, "product_image", unexpected)
+    upload = SimpleUploadedFile("photo.png", product_image_bytes(), content_type="image/png")
+    response = signed_in.post("/wines/import/", {**IMPORT_FORM, "photo": upload})
+    assert response.status_code == 302
+    assert list(WineImage.objects.values_list("source", flat=True)) == ["user"]
+
+
+def test_a_storage_failure_on_the_image_never_fails_the_save(signed_in, monkeypatch, private_media):
+    from django.core.files.storage import default_storage
+
+    monkeypatch.setattr(provider, "product", lambda article: imported_product())
+    monkeypatch.setattr(provider, "product_image", lambda url: product_image_bytes())
+    monkeypatch.setattr(
+        default_storage, "save", lambda *args, **kwargs: (_ for _ in ()).throw(OSError("full"))
+    )
+    response = signed_in.post("/wines/import/", IMPORT_FORM)
+    assert response.status_code == 302
+    assert Wine.objects.filter(article_number="9900101").exists()
+    assert not WineImage.objects.exists()

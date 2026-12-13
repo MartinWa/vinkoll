@@ -260,6 +260,8 @@ def wine_import(request):
             except (OSError, OperationalError, IntegrityError, ValidationError) as exc:
                 wine_save_error(form, exc)
             else:
+                if not form.cleaned_data.get("photo"):
+                    imports.save_product_image(form.instance, product)
                 saved(request, _("Wine saved. Add bottles from Cellar when you are ready."))
                 return redirect("wine_detail", pk=form.instance.pk)
         return form_page(

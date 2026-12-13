@@ -22,9 +22,9 @@ locally.
 
 **Sök på Systembolaget** beside **Namn** searches for whatever you typed there; a full article number or a copied product link works too. Results show one row per wine with every package size in a single choice, labelled with size, retail price and article number. More results follow on the next page.
 
-Choosing a size opens the normal wine form filled in from Systembolaget, and you may correct anything before saving. The profile is saved without bottles, the retail price is stored as provider data with its retrieval time, and the price you paid stays a per-bottle field. A product you already own opens its existing profile instead of creating a second one.
+Choosing a size opens the normal wine form filled in from Systembolaget, and you may correct anything before saving. The profile is saved without bottles, the retail price is stored as provider data with its retrieval time, and the price you paid stays a per-bottle field. A product you already own opens its existing profile instead of creating a second one. The product image comes with the import: one bounded download, re-encoded like an upload, kept in the local media directory, and shown only while the profile has no photo of your own.
 
-Search and import need internet access. If Systembolaget cannot be reached, is limiting requests, or answers in a form Vinkoll cannot read, the reason is shown in Swedish and the form keeps everything you typed; save it without provider data or switch to manual entry. Every other screen stays local.
+Search and import need internet access. If Systembolaget cannot be reached, is limiting requests, or answers in a form Vinkoll cannot read, the reason is shown in Swedish and the form keeps everything you typed; save it without provider data or switch to manual entry. Every other screen stays local. A product image that is missing or unreadable is skipped without a message and never blocks the save.
 
 ## Markdown snapshots
 

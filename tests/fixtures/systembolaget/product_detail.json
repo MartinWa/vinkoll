@@ -10,5 +10,12 @@
   "volume": 750,
   "vintage": "2021",
   "grapes": ["Corvina", "Rondinella"],
-  "price": 129.5
+  "price": 129.5,
+  "images": [
+    {
+      "imageUrl": "https://product-cdn.systembolaget.se/productimages/900001/900001",
+      "fileType": "png",
+      "size": null
+    }
+  ]
 }

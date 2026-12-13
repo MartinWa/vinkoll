@@ -1,9 +1,17 @@
-"""Provider product data mapped onto a wine profile. Nothing here writes to the cellar."""
+"""Provider product data mapped onto a wine profile, and its optional private image."""
+
+import logging
 
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from integrations.systembolaget import client
+from integrations.systembolaget.client import ProviderError
+
+from .images import import_wine_image
 from .models import Wine
+
+logger = logging.getLogger(__name__)
 
 WINE_TYPES = {
     "Rött vin": Wine.Type.RED,
@@ -67,3 +75,15 @@ def apply_provider_fields(wine, product):
     wine.retail_price_retrieved_at = timezone.now()
     wine.short_article_number = product.short_number
     return wine
+
+
+def save_product_image(wine, product):
+    """One private copy of the product image; the profile stays saved if it is unavailable."""
+    if product is None or not product.image_url:
+        return None
+    try:
+        data = client.product_image(product.image_url)
+    except ProviderError as exc:
+        logger.warning("No imported image for wine %s: %s", wine.pk, exc.reason)
+        return None
+    return import_wine_image(wine, data, product.image_url)
