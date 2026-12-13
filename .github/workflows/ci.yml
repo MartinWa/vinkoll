@@ -119,5 +119,6 @@ jobs:
           github-token: ""
       - name: Run the production HTTP and persistence smoke test
         # tools/ files use the Python 3.14 PEP 758 except syntax that the
-        # formatter enforces; the runner's default Python is older.
+        # formatter enforces; the runner's default Python is older. uv-managed
+        # builds lag the image patch level, so this stays below the image pin.
         run: uv run --no-project --python 3.14.10 python tools/smoke.py vinkoll:ci

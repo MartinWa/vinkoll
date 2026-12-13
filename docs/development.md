@@ -3,7 +3,7 @@
 Vinkoll uses Python 3.14, Django 5.2 LTS, server-rendered forms, and SQLite.
 The application and its checks run in a Linux development container; the Windows
 host is for editing. Dependencies and container bases are pinned, and the image
-build verifies Python 3.14.10 and its linked SQLite 3.51.3. Rebuild after
+build verifies Python 3.14.11 and its linked SQLite 3.51.3. Rebuild after
 changing dependencies or the Dockerfile; `uv sync --locked` installs local Python
 tooling.
 

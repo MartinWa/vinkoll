@@ -3,7 +3,7 @@
 [![CI](https://github.com/MartinWa/vinkoll/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/MartinWa/vinkoll/actions/workflows/ci.yml)
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/MartinWa/vinkoll/badge)](https://securityscorecards.dev/viewer/?uri=github.com/MartinWa/vinkoll)
 [![License: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-blue)](LICENSE)
-[![Python 3.14.10](https://img.shields.io/badge/python-3.14.10-3776AB?logo=python&logoColor=white)](pyproject.toml)
+[![Python 3.14.11](https://img.shields.io/badge/python-3.14.11-3776AB?logo=python&logoColor=white)](pyproject.toml)
 [![Django 5.2 LTS](https://img.shields.io/badge/django-5.2%20LTS-092E20?logo=django&logoColor=white)](https://docs.djangoproject.com/en/5.2/)
 
 A self-hosted wine cellar for a household or small group. Keep track of your wines, where each bottle is stored, what you paid, and what you have consumed.
