@@ -51,7 +51,12 @@ async page => {
   await page.waitForURL(url => url.searchParams.get('q') === name.toUpperCase());
   const card = page.locator('.wine-card').filter({hasText: name});
   assert(await page.locator('.wine-card').count() === 1, 'Unicode search did not isolate saved profile');
-  assert(await card.locator('img').evaluate(img => img.complete && img.naturalWidth > 0), 'Private photo failed to load');
+  // Lazy images finish after the click, so wait for the load event before judging the photo.
+  const loaded = img => img.complete ? img.naturalWidth > 0 : new Promise(resolve => {
+    img.addEventListener('load', () => resolve(img.naturalWidth > 0), {once: true});
+    img.addEventListener('error', () => resolve(false), {once: true});
+  });
+  assert(await card.locator('img').evaluate(loaded), 'Private photo failed to load');
   await overflow();
   await card.getByRole('link', {name, exact: true}).click();
   const detailUrl = page.url();

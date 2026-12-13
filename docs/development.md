@@ -75,13 +75,16 @@ disposable instance — these scripts change synthetic inventory:
 playwright-cli -s=vinkoll open http://localhost:8003 --mobile
 playwright-cli -s=vinkoll run-code --filename=tools/browser_smoke.js
 playwright-cli -s=vinkoll run-code --filename=tools/browser_stage2_smoke.js
+playwright-cli -s=vinkoll run-code --filename=tools/browser_stage3_smoke.js
 playwright-cli -s=vinkoll run-code --filename=tools/browser_nojs_smoke.js
 playwright-cli -s=vinkoll close
 ```
 
 They check phone layouts at 390/320 px, form recovery, photo uploads, local
 search, bottle operations, archive/restore, reviews, Markdown scopes,
-copying/fallback and operation without external requests. The final script
+copying/fallback, the Systembolaget search entry point, and operation without
+external requests. The stage 3 script also succeeds when the provider is
+unreachable, because it only checks the screen and the fallback. The final script
 verifies search, Markdown and location forms with JavaScript disabled.
 Screenshots are written to `test-results/`. Real-phone photo selection and
 NAS/Caddy verification remain release checks.
