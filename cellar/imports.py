@@ -23,6 +23,7 @@ MESSAGES = {
     "malformed": _(
         "Systembolaget sent an answer Vinkoll could not read. Enter the wine manually instead."
     ),
+    "invalid_article": _("Enter the article number with digits only, or search by name."),
 }
 
 

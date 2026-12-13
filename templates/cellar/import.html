@@ -17,6 +17,7 @@
 </select></div>
 <button type="submit">{% translate 'Choose' %}</button></form>
 </article>
-{% empty %}<p>{% translate 'No wines found. Check the spelling or enter the wine manually.' %}</p>{% endfor %}{% endif %}
+{% empty %}<p>{% translate 'No wines found. Check the spelling or enter the wine manually.' %}</p>{% endfor %}{% if previous_url or next_url %}
+<p class="pager">{% if previous_url %}<a class="button secondary" href="{{ previous_url }}">← {% translate 'Previous page' %}</a>{% endif %}{% if next_url %}<a class="button secondary" href="{{ next_url }}">{% translate 'Next page' %} →</a>{% endif %}</p>{% endif %}{% endif %}
 <p><a class="button secondary" href="{{ manual_url }}">{% translate 'Enter the wine manually' %}</a></p>
 </section>{% endblock %}

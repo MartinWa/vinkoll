@@ -79,10 +79,10 @@ workspace or copy its status into maintained documentation.
 
 ## Integrations
 
-The Systembolaget integration is validated but not yet part of the application
-(Stages 3–4). Ordinary cellar functions must work with the provider absent. Use
-direct backend adapters with bounded requests, persisted credentials-renewal,
-caches and explicit stale/unavailable handling; see
+Product search and import from Systembolaget are part of the application; store
+availability checks are not. Ordinary cellar functions must work with the
+provider absent. Use direct backend adapters with bounded requests, persisted
+credentials-renewal, caches and explicit stale/unavailable handling; see
 `integrations/systembolaget/VALIDATION.md` for observed contracts. Never commit
 discovered credentials. `tools/probe_systembolaget.py` is a live diagnostic and
 never runs in CI.

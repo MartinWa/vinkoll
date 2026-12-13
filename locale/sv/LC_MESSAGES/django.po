@@ -666,8 +666,8 @@ msgstr ""
 msgid "That product is already in your catalogue."
 msgstr "Produkten finns redan i din katalog."
 
-msgid "Systembolaget has no product with that article number."
-msgstr "Systembolaget har ingen produkt med det artikelnumret."
+msgid "Systembolaget has no wine with that article number."
+msgstr "Systembolaget har inget vin med det artikelnumret."
 
 msgid ""
 "Systembolaget could not be reached. Your cellar is unaffected; try again "
@@ -688,3 +688,12 @@ msgid ""
 msgstr ""
 "Systembolaget skickade ett svar som Vinkoll inte kunde läsa. Lägg in vinet "
 "manuellt i stället."
+
+msgid "Enter the article number with digits only, or search by name."
+msgstr "Ange artikelnumret med enbart siffror, eller sök på namn."
+
+msgid "Previous page"
+msgstr "Föregående sida"
+
+msgid "Next page"
+msgstr "Nästa sida"

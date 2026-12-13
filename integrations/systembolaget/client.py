@@ -28,6 +28,7 @@ DETAIL_TTL = 14400
 CREDENTIAL_TTL = 3600
 DISCOVERY_CHUNKS = 40
 DISCOVERY_BUDGET = 60
+DISCOVERY_RETRY = 30
 CACHE_LIMIT = 128
 
 _CHUNK = re.compile(rb'src="(/_next/static/chunks/[^"?]+\.js)"')
@@ -37,7 +38,7 @@ _PRODUCT_LINK = re.compile(
 )
 
 _cache: dict[tuple, tuple[object, float]] = {}
-_credential: dict[str, object] = {"key": None, "expires": 0.0}
+_credential: dict[str, object] = {"key": None, "expires": 0.0, "retry_after": 0.0}
 
 
 class ProviderError(Exception):
@@ -94,8 +95,15 @@ def credential(force=False):
     """The discovered upstream key, cached in memory and renewed when forced."""
     if not force and _credential["key"] and time.monotonic() < _credential["expires"]:
         return _credential["key"]
-    key = discover()
-    _credential.update(key=key, expires=time.monotonic() + CREDENTIAL_TTL)
+    if not force and time.monotonic() < _credential["retry_after"]:
+        # A failing discovery is remembered briefly so one search cannot stall the server.
+        raise ProviderError("unavailable")
+    try:
+        key = discover()
+    except ProviderError:
+        _credential.update(expires=0.0, retry_after=time.monotonic() + DISCOVERY_RETRY)
+        raise
+    _credential.update(key=key, expires=time.monotonic() + CREDENTIAL_TTL, retry_after=0.0)
     return key
 
 
@@ -240,7 +248,9 @@ def _cached(key, ttl, produce):
     if hit and hit[1] > time.monotonic():
         return hit[0]
     value = produce()
-    if len(_cache) >= CACHE_LIMIT:
-        _cache.clear()
-    _cache[key] = (value, time.monotonic() + ttl)
+    if value is not None:
+        # An unknown article is not an answer: it may be listed later under the same number.
+        if len(_cache) >= CACHE_LIMIT:
+            _cache.clear()
+        _cache[key] = (value, time.monotonic() + ttl)
     return value

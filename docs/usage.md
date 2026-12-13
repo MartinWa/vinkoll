@@ -20,7 +20,7 @@ locally.
 
 ## Search and import
 
-**Sök på Systembolaget** beside **Namn** searches for whatever you typed there; a full article number or a copied product link works too. Results show one row per wine with every package size in a single choice, labelled with size, retail price and article number.
+**Sök på Systembolaget** beside **Namn** searches for whatever you typed there; a full article number or a copied product link works too. Results show one row per wine with every package size in a single choice, labelled with size, retail price and article number. More results follow on the next page.
 
 Choosing a size opens the normal wine form filled in from Systembolaget, and you may correct anything before saving. The profile is saved without bottles, the retail price is stored as provider data with its retrieval time, and the price you paid stays a per-bottle field. A product you already own opens its existing profile instead of creating a second one.
 

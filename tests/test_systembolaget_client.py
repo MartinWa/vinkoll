@@ -44,7 +44,9 @@ def search_handler(request):
 @pytest.fixture(autouse=True)
 def clean(monkeypatch):
     monkeypatch.setattr(client, "_cache", {})
-    monkeypatch.setattr(client, "_credential", {"key": KEY, "expires": float("inf")})
+    monkeypatch.setattr(
+        client, "_credential", {"key": KEY, "expires": float("inf"), "retry_after": 0.0}
+    )
 
 
 def test_search_maps_variants_identifiers_and_pagination(monkeypatch):
@@ -142,6 +144,13 @@ def test_detail_is_cached_and_a_404_is_unknown(monkeypatch):
         client.product("not-a-number")
 
 
+def test_an_unknown_article_is_asked_again_instead_of_remembered(monkeypatch):
+    calls = install(monkeypatch, lambda request: (404, b""))
+    assert client.product("777000000000") is None
+    assert client.product("777000000000") is None
+    assert len(calls) == 2
+
+
 def test_discovery_reads_chunks_and_keeps_the_key_out_of_urls(monkeypatch):
     def handler(request):
         url = request.full_url
@@ -166,8 +175,23 @@ def test_discovery_reads_chunks_and_keeps_the_key_out_of_urls(monkeypatch):
 
 
 def test_discovery_failure_is_an_outage_not_an_empty_search(monkeypatch):
-    monkeypatch.setattr(client, "_credential", {"key": None, "expires": 0.0})
+    monkeypatch.setattr(client, "_credential", {"key": None, "expires": 0.0, "retry_after": 0.0})
     install(monkeypatch, lambda request: (200, b"<html>no chunks</html>"))
     with pytest.raises(client.ProviderError) as error:
         client.search("99001")
     assert error.value.reason == "unavailable"
+
+
+def test_a_failing_discovery_is_not_repeated_on_every_request(monkeypatch):
+    monkeypatch.setattr(client, "_credential", {"key": None, "expires": 0.0, "retry_after": 0.0})
+    now = [1000.0]
+    monkeypatch.setattr(client.time, "monotonic", lambda: now[0])
+    calls = install(monkeypatch, lambda request: (200, b"<html>no chunks</html>"))
+    for _ in range(2):
+        with pytest.raises(client.ProviderError):
+            client.search("99001")
+    assert len(calls) == 1
+    now[0] += client.DISCOVERY_RETRY + 1
+    with pytest.raises(client.ProviderError):
+        client.search("99001")
+    assert len(calls) == 2
