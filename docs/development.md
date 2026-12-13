@@ -59,7 +59,7 @@ python tools/smoke.py vinkoll:local
 ```
 
 `tools/smoke.py` uses the Python 3.14 syntax the formatter enforces; run it with
-Python 3.14 (`uv run --no-project --python 3.14.11 python tools/smoke.py …` if
+Python 3.14 (`uv run --no-project --python 3.14.10 python tools/smoke.py …` if
 the host default is older). CI pins the same interpreter.
 
 The smoke test checks HTTP authentication, CSRF, inventory retries, private
