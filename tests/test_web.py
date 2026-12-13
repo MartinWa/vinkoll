@@ -138,6 +138,25 @@ def test_manual_wine_and_bottle_add_are_separate(client, actor, location):
     assert wine.bottles.count() == 2
 
 
+def test_a_saved_addition_clears_the_draft_that_submitted_it(client, actor, wine, location):
+    client.force_login(actor)
+    token = uuid4()
+    response = client.post(
+        "/bottles/add/",
+        {
+            "token": str(token),
+            "wine": wine.pk,
+            "location": location.pk,
+            "quantity": 1,
+            "vintage_kind": "unknown",
+        },
+        follow=True,
+    )
+    content = response.content.decode()
+    # The browser drops a draft whose token the server reports as completed.
+    assert f'data-completed-operation="{token}"' in content
+
+
 def test_invalid_form_preserves_input(client, actor, wine):
     client.force_login(actor)
     response = client.post(

@@ -43,14 +43,19 @@ def test_lost_response_retry_returns_original_operation(addition):
     assert InventoryEvent.objects.count() == 2
 
 
-def test_token_cannot_be_reused_for_other_payload_or_actor(addition, django_user_model):
-    add_bottles(**addition)
-    with pytest.raises(InventoryError):
-        add_bottles(**{**addition, "quantity": 3})
+def test_a_stale_token_with_changed_input_saves_one_new_change(addition, django_user_model):
+    first = add_bottles(**addition)
+    # A browser draft or a revisited form can send an earlier token with edited values.
+    edited = {**addition, "quantity": 3}
+    second = add_bottles(**edited)
+    assert second.pk != first.pk and second.fingerprint != first.fingerprint
+    # Replaying the edited submission is still one change, not a third addition.
+    assert add_bottles(**edited).pk == second.pk
+    assert Bottle.objects.count() == 5
     other = django_user_model.objects.create_user("another")
     with pytest.raises(InventoryError):
-        add_bottles(**{**addition, "actor": other})
-    assert Bottle.objects.count() == 2
+        add_bottles(**{**addition, "actor": other, "quantity": 4})
+    assert Bottle.objects.count() == 5
 
 
 @pytest.mark.parametrize("quantity", [0, -1, 1.5, True, 1001])

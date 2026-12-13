@@ -105,12 +105,14 @@ def context_suffix(request):
     return "?" + urlencode(values)
 
 
-def saved(request, text, token=None):
+def saved(request, text, *tokens):
     messages.success(request, text)
     messages.info(request, request.get_full_path(), extra_tags="completed-draft")
-    if token:
-        # The browser only clears the matching saved form after the server confirms success.
-        messages.info(request, str(token), extra_tags="completed-operation")
+    for token in tokens:
+        # The browser clears the draft that produced this save after the server confirms it, so a
+        # revisited form starts from a fresh token instead of replaying the old operation.
+        if token:
+            messages.info(request, str(token), extra_tags="completed-operation")
 
 
 def form_page(request, form, title, back_url, **extra):
@@ -381,7 +383,7 @@ def bottle_add(request):
         except (ValidationError, ObjectDoesNotExist, OperationalError) as exc:
             service_error(form, exc)
         else:
-            saved(request, _("Bottles added."), operation.token)
+            saved(request, _("Bottles added."), operation.token, form.cleaned_data.get("token"))
             return redirect(cellar_url(scope, query_text(request)))
     return form_page(
         request,
@@ -416,7 +418,7 @@ def bottle_edit(request, pk):
             service_error(form, exc)
             stale_draft = isinstance(exc, StaleBottleError)
         else:
-            saved(request, _("Bottle saved."), operation.token)
+            saved(request, _("Bottle saved."), operation.token, form.cleaned_data.get("token"))
             return redirect(back_url)
     return form_page(
         request,
@@ -444,7 +446,9 @@ def consume(request, pk):
         except (ValidationError, ObjectDoesNotExist, OperationalError) as exc:
             service_error(form, exc)
         else:
-            saved(request, _("One bottle consumed."), operation.token)
+            saved(
+                request, _("One bottle consumed."), operation.token, form.cleaned_data.get("token")
+            )
             return redirect(cellar_url(scope, query_text(request)))
     return render(
         request,
@@ -564,7 +568,12 @@ def bottle_remove(request, pk):
             service_error(form, exc)
             stale_draft = isinstance(exc, StaleBottleError)
         else:
-            saved(request, _("Bottle removed. Its history is preserved."), operation.token)
+            saved(
+                request,
+                _("Bottle removed. Its history is preserved."),
+                operation.token,
+                form.cleaned_data.get("token"),
+            )
             return redirect(back_url)
     return form_page(
         request,
@@ -588,7 +597,7 @@ def review_add(request, pk):
         except (ValidationError, ObjectDoesNotExist, OperationalError) as exc:
             service_error(form, exc)
         else:
-            saved(request, _("Review saved."), operation.token)
+            saved(request, _("Review saved."), operation.token, form.cleaned_data.get("token"))
             return redirect(back_url)
     return form_page(request, form, _("Add review"), back_url, subtitle=wine.name)
 
@@ -619,7 +628,12 @@ def location_retire(request, pk):
         except (ValidationError, ObjectDoesNotExist, OperationalError) as exc:
             service_error(form, exc)
         else:
-            saved(request, _("Location updated. Bottle history is preserved."), operation.token)
+            saved(
+                request,
+                _("Location updated. Bottle history is preserved."),
+                operation.token,
+                data.get("token"),
+            )
             return redirect("settings")
     return form_page(
         request, form, _("Manage location"), reverse("settings"), subtitle=location.name
