@@ -12,11 +12,15 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_http_methods
 
 from core.models import CellarSettings
+from integrations.systembolaget import client as systembolaget
+from integrations.systembolaget.client import ProviderError
 
+from . import imports
 from .forms import (
     AddBottlesForm,
     ConsumeForm,
     EditBottleForm,
+    ImportWineForm,
     LocationForm,
     RemoveBottleForm,
     RetireLocationForm,
@@ -194,7 +198,13 @@ def wine_create(request):
         else:
             saved(request, _("Wine saved. Add bottles from Cellar when you are ready."))
             return redirect(catalogue_url(request))
-    return form_page(request, form, _("Add wine"), catalogue_url(request))
+    return form_page(
+        request,
+        form,
+        _("Add wine"),
+        catalogue_url(request),
+        import_url=reverse("wine_import"),
+    )
 
 
 def wine_save_error(form, exc):
@@ -204,6 +214,89 @@ def wine_save_error(form, exc):
         )
     else:
         service_error(form, exc)
+
+
+@require_http_methods(["GET", "POST"])
+def wine_import(request):
+    article = (request.POST.get("article_number") or request.GET.get("article") or "").strip()
+    query = query_text(request) or request.POST.get("name", "").strip()[:200]
+    page_text = request.GET.get("page", "")
+    page = int(page_text) if page_text.isdigit() else 1
+    existing = Wine.objects.filter(article_number=article).first() if article.isdigit() else None
+    if existing:
+        messages.info(request, _("That product is already in your catalogue."))
+        return redirect("wine_detail", pk=existing.pk)
+    if article:
+        try:
+            product, failure = systembolaget.product(article), None
+        except ProviderError as exc:
+            product, failure = None, exc.reason
+        except ValueError:
+            # The article field is free text, so digits are not guaranteed.
+            product, failure = None, "invalid_article"
+        if product and product.category != systembolaget.WINE_CATEGORY:
+            # Search filters wine-only; a direct article lookup must not import anything else.
+            product = None
+        if failure and request.method == "GET":
+            messages.error(request, imports.message(failure))
+            return redirect(with_query(reverse("wine_import"), {"q": query}))
+        if failure is None and product is None:
+            messages.error(request, _("Systembolaget has no wine with that article number."))
+            return redirect(with_query(reverse("wine_import"), {"q": query}))
+        if failure:
+            # A failed lookup must not discard corrections already typed into this form.
+            messages.error(request, imports.message(failure))
+        form = ImportWineForm(
+            request.POST if request.method == "POST" else None,
+            request.FILES or None,
+            initial=imports.initial(product) if product else None,
+        )
+        if request.method == "POST" and form.is_valid():
+            imports.apply_provider_fields(form.instance, product)
+            try:
+                save_wine_form(form)
+            except (OSError, OperationalError, IntegrityError, ValidationError) as exc:
+                wine_save_error(form, exc)
+            else:
+                saved(request, _("Wine saved. Add bottles from Cellar when you are ready."))
+                return redirect("wine_detail", pk=form.instance.pk)
+        return form_page(
+            request,
+            form,
+            _("Import wine"),
+            with_query(reverse("wine_import"), {"q": query}),
+            subtitle=_("Check the details from Systembolaget. The wine is saved without bottles."),
+        )
+    products, next_page, failed = (), None, False
+    if request.method == "POST":
+        # The search button in the Add wine form posts the name it should look up.
+        return redirect(with_query(reverse("wine_import"), {"q": query}))
+    if query:
+        try:
+            found = systembolaget.search(query, page)
+        except ProviderError as exc:
+            # A provider failure must never read as "no such wine".
+            failed = True
+            messages.error(request, imports.message(exc.reason))
+        else:
+            products, next_page = found.products, found.next_page
+    return render(
+        request,
+        "cellar/import.html",
+        {
+            "q": query,
+            "searched": bool(query) and not failed,
+            "groups": imports.groups(products),
+            "back_url": catalogue_url(request),
+            "manual_url": reverse("wine_create"),
+            "previous_url": with_query(reverse("wine_import"), {"q": query, "page": page - 1})
+            if page > 1
+            else "",
+            "next_url": with_query(reverse("wine_import"), {"q": query, "page": next_page})
+            if next_page
+            else "",
+        },
+    )
 
 
 @require_http_methods(["GET", "POST"])

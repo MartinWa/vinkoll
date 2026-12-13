@@ -6,6 +6,7 @@ urlpatterns = [
     path("", views.cellar, name="cellar"),
     path("wines/", views.wines, name="wines"),
     path("wines/add/", views.wine_create, name="wine_create"),
+    path("wines/import/", views.wine_import, name="wine_import"),
     path("wines/<int:pk>/edit/", views.wine_edit, name="wine_edit"),
     path("wines/<int:pk>/retire/", views.wine_retire, name="wine_retire"),
     path("wines/<int:pk>/", views.wine_detail, name="wine_detail"),

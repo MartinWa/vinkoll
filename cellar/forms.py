@@ -76,6 +76,12 @@ class WineForm(forms.ModelForm):
         return instance
 
 
+class ImportWineForm(WineForm):
+    """An imported profile keeps the provider's article number; everything else is editable."""
+
+    article_number = forms.CharField(widget=forms.HiddenInput)
+
+
 class BottleFieldsForm(forms.Form):
     token = forms.UUIDField(widget=forms.HiddenInput, initial=uuid.uuid4)
     location = forms.ModelChoiceField(

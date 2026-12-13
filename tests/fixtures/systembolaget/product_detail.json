@@ -1,0 +1,14 @@
+{
+  "productId": "900001",
+  "productNumber": "9900101",
+  "productNumberShort": "99001",
+  "productNameBold": "Synthetic Estate",
+  "productNameThin": "Red blend",
+  "producerName": "Synthetic Producer",
+  "categoryLevel1": "Vin",
+  "categoryLevel2": "Rött vin",
+  "volume": 750,
+  "vintage": "2021",
+  "grapes": ["Corvina", "Rondinella"],
+  "price": 129.5
+}

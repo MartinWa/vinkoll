@@ -1,12 +1,13 @@
 # Usage
 
 The interface is Swedish and works on phones and desktops. Every active account
-shares the same catalogue and inventory. Wine details are entered manually, and
-all cellar data is stored locally.
+shares the same catalogue and inventory. Wine details can be searched and
+imported from Systembolaget or entered manually, and all cellar data is stored
+locally.
 
 ## Working with the application
 
-1. **Viner → Lägg till vin** creates a wine profile. Enter its name, type, producer, origin, grapes, and bottle size. Saving a profile starts with zero bottles.
+1. **Viner → Lägg till vin** creates a wine profile. Enter its name, type, producer, origin, grapes, and bottle size, or use **Sök på Systembolaget** beside **Namn** (see below). Saving a profile starts with zero bottles.
 2. **Inställningar** creates or renames storage locations. Bottles without a location appear as **Utan plats**.
 3. **Källare → Lägg till flaskor** adds bottles of an existing wine. Choose a location, quantity, actual vintage, and price paid per bottle. Leave an unknown price blank; zero is a valid price.
 4. **Drick** consumes one bottle. When bottles differ by vintage, location, or price, select the group to consume from.
@@ -16,6 +17,14 @@ all cellar data is stored locally.
 8. Upload a photo in the wine editor. JPEG, PNG, WebP and HEIC/HEIF are supported, up to 20 MB and 40 megapixels. Photos are private, orientation is corrected, and display copies omit phone metadata. Choose the file again after an error or expired session; the remaining form input is preserved.
 9. **Lägg till recension** saves a dated score and/or note separately. Scores use half-star steps from 1 to 5; blank is unrated. Earlier reviews remain in details and **Historik**, which filters by wine and action.
 10. **Ta bort flaska** records a gift, loss or inventory adjustment. **Hantera plats** archives a location, moves its available bottles to another location or Unassigned, or restores it. Historical references are retained.
+
+## Search and import
+
+**Sök på Systembolaget** beside **Namn** searches for whatever you typed there; a full article number or a copied product link works too. Results show one row per wine with every package size in a single choice, labelled with size, retail price and article number. More results follow on the next page.
+
+Choosing a size opens the normal wine form filled in from Systembolaget, and you may correct anything before saving. The profile is saved without bottles, the retail price is stored as provider data with its retrieval time, and the price you paid stays a per-bottle field. A product you already own opens its existing profile instead of creating a second one.
+
+Search and import need internet access. If Systembolaget cannot be reached, is limiting requests, or answers in a form Vinkoll cannot read, the reason is shown in Swedish and the form keeps everything you typed; save it without provider data or switch to manual entry. Every other screen stays local.
 
 ## Markdown snapshots
 
@@ -29,7 +38,7 @@ If a session expires while saving, sign in again to recover the form. Browser dr
 
 ## Preferred store
 
-The preferred Systembolaget store is currently entered as a name and ID; leading zeroes are preserved. Live store lookup and availability checks follow in a later stage, and product search/import after that.
+The preferred Systembolaget store is currently entered as a name and ID; leading zeroes are preserved. Live store lookup and availability checks follow in a later stage.
 
 ## Sign-in
 

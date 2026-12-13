@@ -1,0 +1,23 @@
+{% extends 'base.html' %}{% load i18n %}
+{% block title %}{% translate 'Import from Systembolaget' %} · Vinkoll{% endblock %}
+{% block content %}<section class="form-panel">
+<a class="back" href="{{ back_url }}">← {% translate 'Back' %}</a>
+<h1>{% translate 'Import from Systembolaget' %}</h1>
+<p class="muted">{% translate 'Search by name, producer or article number. Saving creates a wine profile without bottles.' %}</p>
+<form method="get" action="{% url 'wine_import' %}" class="search-form">
+<div><label for="q">{% translate 'Search Systembolaget' %}</label><input type="search" id="q" name="q" value="{{ q }}" maxlength="200" required></div>
+<button type="submit">{% translate 'Search' %}</button></form>
+{% if searched %}{% for group in groups %}
+<article class="wine-card"><h2>{{ group.name }}</h2>
+<p class="muted">{{ group.producer }}</p>
+<form method="get" action="{% url 'wine_import' %}">
+<div><label for="package-{{ forloop.counter }}">{% translate 'Package' %}</label>
+<select id="package-{{ forloop.counter }}" name="article">
+{% for option in group.products %}<option value="{{ option.article_number }}">{{ option.volume_ml }} ml · {% if option.price %}{{ option.price|floatformat:2 }} {% translate 'kr' %}{% else %}{% translate 'price unknown' %}{% endif %} · {% translate 'article' %} {{ option.article_number }}</option>{% endfor %}
+</select></div>
+<button type="submit">{% translate 'Choose' %}</button></form>
+</article>
+{% empty %}<p>{% translate 'No wines found. Check the spelling or enter the wine manually.' %}</p>{% endfor %}{% if previous_url or next_url %}
+<p class="pager">{% if previous_url %}<a class="button secondary" href="{{ previous_url }}">← {% translate 'Previous page' %}</a>{% endif %}{% if next_url %}<a class="button secondary" href="{{ next_url }}">{% translate 'Next page' %} →</a>{% endif %}</p>{% endif %}{% endif %}
+<p><a class="button secondary" href="{{ manual_url }}">{% translate 'Enter the wine manually' %}</a></p>
+</section>{% endblock %}
