@@ -120,4 +120,4 @@ jobs:
       - name: Run the production HTTP and persistence smoke test
         # tools/ files use the Python 3.14 PEP 758 except syntax that the
         # formatter enforces; the runner's default Python is older.
-        run: uv run --no-project --python 3.14.10 python tools/smoke.py vinkoll:ci
+        run: uv run --no-project --python 3.14.11 python tools/smoke.py vinkoll:ci

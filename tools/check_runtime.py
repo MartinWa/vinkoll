@@ -3,7 +3,7 @@ import sqlite3
 
 
 def check_runtime():
-    if platform.python_version() != "3.14.10":
+    if platform.python_version() != "3.14.11":
         raise RuntimeError(f"Unexpected Python: {platform.python_version()}")
     if sqlite3.sqlite_version_info != (3, 51, 3):
         raise RuntimeError(f"Unexpected linked SQLite: {sqlite3.sqlite_version}")
