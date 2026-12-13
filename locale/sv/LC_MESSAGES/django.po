@@ -1,3 +1,4 @@
+#
 msgid ""
 msgstr ""
 "Language: sv\n"
@@ -220,8 +221,12 @@ msgstr "Spara"
 msgid "Please sign in again"
 msgstr "Logga in igen"
 
-msgid "Your session expired. Your input is kept in this tab. Sign in to review and retry."
-msgstr "Din session har gått ut. Uppgifterna finns kvar i den här fliken. Logga in för att granska och försöka igen."
+msgid ""
+"Your session expired. Your input is kept in this tab. Sign in to review and "
+"retry."
+msgstr ""
+"Din session har gått ut. Uppgifterna finns kvar i den här fliken. Logga in "
+"för att granska och försöka igen."
 
 msgid "Unsaved input"
 msgstr "Osparade uppgifter"
@@ -233,7 +238,8 @@ msgid "Create a wine profile in Wines first, then add its bottles here."
 msgstr "Skapa först ett vin under Viner och lägg sedan till flaskorna här."
 
 msgid "Your unsaved input has been restored. Review it before saving."
-msgstr "Dina osparade uppgifter har återställts. Kontrollera dem innan du sparar."
+msgstr ""
+"Dina osparade uppgifter har återställts. Kontrollera dem innan du sparar."
 
 msgid "Cancel"
 msgstr "Avbryt"
@@ -266,7 +272,8 @@ msgid "Room for something good"
 msgstr "Plats för något gott"
 
 msgid "No bottles at this location. Add bottles from your wine catalogue."
-msgstr "Inga flaskor på den här platsen. Lägg till flaskor från din vinkatalog."
+msgstr ""
+"Inga flaskor på den här platsen. Lägg till flaskor från din vinkatalog."
 
 msgid "Open Wines"
 msgstr "Öppna Viner"
@@ -316,8 +323,12 @@ msgstr "Drick en flaska"
 msgid "Restore this wine to the active catalogue?"
 msgstr "Återställ vinet till den aktiva vinkatalogen?"
 
-msgid "This wine has bottle history. Archive its profile? Available bottles remain in Cellar."
-msgstr "Vinet har flaskhistorik. Arkivera vinet? Tillgängliga flaskor finns kvar i Källare."
+msgid ""
+"This wine has bottle history. Archive its profile? Available bottles remain "
+"in Cellar."
+msgstr ""
+"Vinet har flaskhistorik. Arkivera vinet? Tillgängliga flaskor finns kvar i "
+"Källare."
 
 msgid "Permanently delete this unused wine profile?"
 msgstr "Ta bort det här oanvända vinet permanent?"
@@ -376,8 +387,12 @@ msgstr "Dina osparade uppgifter bygger på äldre flaskinformation."
 msgid "Discard unsaved input and reload"
 msgstr "Kasta osparade uppgifter och ladda om"
 
-msgid "This wine has bottle or review history. Archive its profile? Available bottles remain in Cellar."
-msgstr "Vinet har flaskhistorik eller recensioner. Arkivera profilen? Tillgängliga flaskor visas fortfarande i Källare."
+msgid ""
+"This wine has bottle or review history. Archive its profile? Available "
+"bottles remain in Cellar."
+msgstr ""
+"Vinet har flaskhistorik eller recensioner. Arkivera profilen? Tillgängliga "
+"flaskor visas fortfarande i Källare."
 
 msgid "Choose a wine action."
 msgstr "Välj en åtgärd för vinet."
@@ -388,8 +403,12 @@ msgstr "Foto"
 msgid "Remove user photo"
 msgstr "Ta bort eget foto"
 
-msgid "JPEG, PNG, WebP or HEIC. Up to 20 MB and 40 megapixels. Choose the photo again after a failed save."
-msgstr "JPEG, PNG, WebP eller HEIC. Högst 20 MB och 40 megapixlar. Välj fotot igen om det inte gick att spara."
+msgid ""
+"JPEG, PNG, WebP or HEIC. Up to 20 MB and 40 megapixels. Choose the photo "
+"again after a failed save."
+msgstr ""
+"JPEG, PNG, WebP eller HEIC. Högst 20 MB och 40 megapixlar. Välj fotot igen "
+"om det inte gick att spara."
 
 msgid "Choose a photo no larger than 20 MB."
 msgstr "Välj ett foto som är högst 20 MB."
@@ -406,7 +425,8 @@ msgstr "Välj ett stillbildsfoto i stället för en animation."
 msgid "The photo could not be read. Choose another photo or save without it."
 msgstr "Fotot kunde inte läsas. Välj ett annat foto eller spara utan det."
 
-msgid "The photo could not be saved. Choose it again, or save without a photo."
+msgid ""
+"The photo could not be saved. Choose it again, or save without a photo."
 msgstr "Fotot kunde inte sparas. Välj det igen eller spara utan foto."
 
 msgid "Store ID"
@@ -475,14 +495,20 @@ msgstr "Sök"
 msgid "Clear search"
 msgstr "Rensa sökning"
 
-msgid "No wines match your search and filters. Clear the search or choose All locations."
-msgstr "Inga viner matchar sökningen och filtren. Rensa sökningen eller välj Alla platser."
+msgid ""
+"No wines match your search and filters. Clear the search or choose All "
+"locations."
+msgstr ""
+"Inga viner matchar sökningen och filtren. Rensa sökningen eller välj Alla "
+"platser."
 
 msgid "Clear search and filters"
 msgstr "Rensa sökning och filter"
 
-msgid "No wines match your search. Clear the search or change the archive filter."
-msgstr "Inga viner matchar sökningen. Rensa sökningen eller ändra arkivfiltret."
+msgid ""
+"No wines match your search. Clear the search or change the archive filter."
+msgstr ""
+"Inga viner matchar sökningen. Rensa sökningen eller ändra arkivfiltret."
 
 msgid "Retail price"
 msgstr "Butikspris"
@@ -500,7 +526,8 @@ msgid "No reviews recorded."
 msgstr "Inga recensioner registrerade."
 
 msgid "Reviews are saved separately and preserve earlier scores and notes."
-msgstr "Recensioner sparas separat och bevarar tidigare betyg och anteckningar."
+msgstr ""
+"Recensioner sparas separat och bevarar tidigare betyg och anteckningar."
 
 msgid "Preferred Systembolaget store"
 msgstr "Favoritbutik på Systembolaget"
@@ -515,7 +542,8 @@ msgid "All wines, scores and notes"
 msgstr "Alla viner, betyg och anteckningar"
 
 msgid "Includes archived wines, empty profiles and every review."
-msgstr "Innehåller arkiverade viner, profiler utan flaskor och alla recensioner."
+msgstr ""
+"Innehåller arkiverade viner, profiler utan flaskor och alla recensioner."
 
 msgid "Generate"
 msgstr "Skapa"
@@ -591,3 +619,72 @@ msgstr "Eget foto"
 
 msgid "Imported image"
 msgstr "Importerat foto"
+
+msgid "Import from Systembolaget"
+msgstr "Importera från Systembolaget"
+
+msgid "Search Systembolaget"
+msgstr "Sök på Systembolaget"
+
+msgid ""
+"Search by name, producer or article number. Saving creates a wine profile "
+"without bottles."
+msgstr ""
+"Sök på namn, producent eller artikelnummer. När du sparar skapas en "
+"vinprofil utan flaskor."
+
+msgid "Package"
+msgstr "Förpackning"
+
+msgid "Choose"
+msgstr "Välj"
+
+msgid "kr"
+msgstr "kr"
+
+msgid "price unknown"
+msgstr "pris okänt"
+
+msgid "article"
+msgstr "artikel"
+
+msgid "No wines found. Check the spelling or enter the wine manually."
+msgstr ""
+"Inga viner hittades. Kontrollera stavningen eller lägg in vinet manuellt."
+
+msgid "Enter the wine manually"
+msgstr "Lägg in vinet manuellt"
+
+msgid "Import wine"
+msgstr "Importera vin"
+
+msgid ""
+"Check the details from Systembolaget. The wine is saved without bottles."
+msgstr ""
+"Kontrollera uppgifterna från Systembolaget. Vinet sparas utan flaskor."
+
+msgid "That product is already in your catalogue."
+msgstr "Produkten finns redan i din katalog."
+
+msgid "Systembolaget has no product with that article number."
+msgstr "Systembolaget har ingen produkt med det artikelnumret."
+
+msgid ""
+"Systembolaget could not be reached. Your cellar is unaffected; try again "
+"later or enter the wine manually."
+msgstr ""
+"Systembolaget kunde inte nås. Din källare påverkas inte; försök igen senare "
+"eller lägg in vinet manuellt."
+
+msgid ""
+"Systembolaget is limiting requests right now. Try again in a few minutes."
+msgstr ""
+"Systembolaget begränsar antalet förfrågningar just nu. Försök igen om några "
+"minuter."
+
+msgid ""
+"Systembolaget sent an answer Vinkoll could not read. Enter the wine manually"
+" instead."
+msgstr ""
+"Systembolaget skickade ett svar som Vinkoll inte kunde läsa. Lägg in vinet "
+"manuellt i stället."

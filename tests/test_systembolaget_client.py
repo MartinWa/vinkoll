@@ -1,0 +1,173 @@
+"""Offline checks for the Stage 3 adapters; no provider request leaves the process."""
+
+import io
+import urllib.error
+from pathlib import Path
+
+import pytest
+
+from integrations.systembolaget import client
+
+FIXTURES = Path(__file__).parent / "fixtures" / "systembolaget"
+KEY = "synthetic-credential-never-log"
+
+
+class Response(io.BytesIO):
+    def __init__(self, body, status=200):
+        super().__init__(body)
+        self.status = status
+
+
+def load(name):
+    return (FIXTURES / name).read_bytes()
+
+
+def install(monkeypatch, handler):
+    """Serve ``handler(request) -> (status, body)`` and record every request."""
+    calls = []
+
+    def urlopen(request, timeout=None):
+        calls.append(request)
+        status, body = handler(request)
+        if status != 200:
+            raise urllib.error.HTTPError(request.full_url, status, "synthetic", {}, None)
+        return Response(body)
+
+    monkeypatch.setattr(client.urllib.request, "urlopen", urlopen)
+    return calls
+
+
+def search_handler(request):
+    return 200, load("search_page2.json" if "page=2" in request.full_url else "search_page1.json")
+
+
+@pytest.fixture(autouse=True)
+def clean(monkeypatch):
+    monkeypatch.setattr(client, "_cache", {})
+    monkeypatch.setattr(client, "_credential", {"key": KEY, "expires": float("inf")})
+
+
+def test_search_maps_variants_identifiers_and_pagination(monkeypatch):
+    install(monkeypatch, search_handler)
+    first = client.search("99001")
+    assert first.next_page == 2
+    assert [item.volume_ml for item in first.products[:2]] == [750, 1500]
+    assert first.products[0].product_id == "900001"
+    assert first.products[0].article_number == "9900101"
+    assert first.products[1].vintage is None
+    assert first.products[0].grapes == ("Corvina", "Rondinella")
+    assert len(first.products) == 2  # the fixture also holds a beer row
+    assert str(first.products[0].price) == "129.5"
+    second = client.search("99001", page=2)
+    assert second.next_page is None
+    assert second.products[0].price is None
+
+
+def test_a_product_link_becomes_an_article_query(monkeypatch):
+    calls = install(monkeypatch, search_handler)
+    client.search("https://www.systembolaget.se/produkt/vin/9900101/")
+    assert "textQuery=9900101" in calls[0].full_url
+    assert "categoryLevel1=Vin" in calls[0].full_url
+    assert KEY not in calls[0].full_url
+
+
+def test_blank_query_returns_no_products_without_a_request(monkeypatch):
+    calls = install(monkeypatch, search_handler)
+    assert client.search("   ") == client.SearchPage((), None)
+    assert calls == []
+
+
+def test_a_401_rediscovers_the_key_once(monkeypatch):
+    monkeypatch.setattr(client, "_credential", {"key": "stale-key", "expires": float("inf")})
+    monkeypatch.setattr(client, "discover", lambda: KEY)
+    calls = install(
+        monkeypatch,
+        lambda request: (
+            (200, load("search_page1.json"))
+            if request.get_header("Ocp-apim-subscription-key") == KEY
+            else (401, b"")
+        ),
+    )
+    assert client.search("99001").products
+    assert len(calls) == 2
+    assert calls[0].get_header("Ocp-apim-subscription-key") == "stale-key"
+
+
+@pytest.mark.parametrize(
+    ("status", "body", "reason"),
+    [
+        (429, b"", "rate_limited"),
+        (500, b"", "unavailable"),
+        (200, b"not json", "malformed"),
+        (200, b"[]", "malformed"),
+    ],
+)
+def test_failures_are_explicit_and_never_cached(monkeypatch, status, body, reason):
+    calls = install(monkeypatch, lambda request: (status, body))
+    for _ in range(2):
+        with pytest.raises(client.ProviderError) as error:
+            client.search("99001")
+        assert error.value.reason == reason
+    assert len(calls) == 2
+
+
+def test_a_repeated_search_is_cached_until_its_ttl_expires(monkeypatch):
+    now = [1000.0]
+    monkeypatch.setattr(client.time, "monotonic", lambda: now[0])
+    calls = install(monkeypatch, search_handler)
+    client.search("99001")
+    client.search("99001")
+    assert len(calls) == 1
+    now[0] += client.SEARCH_TTL + 1
+    client.search("99001")
+    assert len(calls) == 2
+
+
+def test_detail_is_cached_and_a_404_is_unknown(monkeypatch):
+    calls = install(
+        monkeypatch,
+        lambda request: (
+            (404, b"")
+            if request.full_url.endswith("/777000000000")
+            else (200, load("product_detail.json"))
+        ),
+    )
+    detail = client.product("9900101")
+    assert detail.article_number == "9900101"
+    assert detail.volume_ml == 750
+    assert client.product("9900101") is detail
+    assert len(calls) == 1
+    assert client.product("777000000000") is None
+    with pytest.raises(ValueError):
+        client.product("not-a-number")
+
+
+def test_discovery_reads_chunks_and_keeps_the_key_out_of_urls(monkeypatch):
+    def handler(request):
+        url = request.full_url
+        if url == client.WEBSITE:
+            return (
+                200,
+                b'<script src="/_next/static/chunks/one.js"></script>'
+                b'<script src="/_next/static/chunks/two.js"></script>',
+            )
+        if url.endswith("/two.js"):
+            return 200, b'NEXT_PUBLIC_API_KEY_APIM:"' + KEY.encode() + b'"'
+        return 200, b"no key here"
+
+    calls = install(monkeypatch, handler)
+    assert client.credential(force=True) == KEY
+    assert [call.full_url for call in calls] == [
+        client.WEBSITE,
+        client.WEBSITE + "/_next/static/chunks/one.js",
+        client.WEBSITE + "/_next/static/chunks/two.js",
+    ]
+    assert all(KEY not in call.full_url for call in calls)
+
+
+def test_discovery_failure_is_an_outage_not_an_empty_search(monkeypatch):
+    monkeypatch.setattr(client, "_credential", {"key": None, "expires": 0.0})
+    install(monkeypatch, lambda request: (200, b"<html>no chunks</html>"))
+    with pytest.raises(client.ProviderError) as error:
+        client.search("99001")
+    assert error.value.reason == "unavailable"

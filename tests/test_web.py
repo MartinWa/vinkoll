@@ -17,7 +17,16 @@ pytestmark = pytest.mark.django_db
 
 
 @pytest.mark.parametrize(
-    "url", ["/", "/wines/", "/bottles/add/", "/timeline/", "/settings/", "/accounts/password/"]
+    "url",
+    [
+        "/",
+        "/wines/",
+        "/wines/import/",
+        "/bottles/add/",
+        "/timeline/",
+        "/settings/",
+        "/accounts/password/",
+    ],
 )
 def test_anonymous_features_require_login(client, url):
     response = client.get(url)
