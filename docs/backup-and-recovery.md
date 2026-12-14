@@ -1,9 +1,8 @@
 # Backup and recovery
 
 All persistent state is stored under one data directory: the SQLite database and
-uploaded wine photos. Scheduled, verified backups are planned; the supported
-procedure below is manual. Verify a backup can be restored on a clean instance
-before entering real cellar data.
+uploaded wine photos. The supported procedure below is manual. Verify a backup can
+be restored on a clean instance before entering real cellar data.
 
 Production commands use the `.env` values configured for deployment. Load them
 into the shell first — Compose reads `.env` itself, but `tar` does not:

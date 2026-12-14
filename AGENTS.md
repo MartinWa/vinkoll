@@ -5,7 +5,7 @@ repository.
 
 ## Read first
 
-- [`README.md`](README.md) — current features, quick start and limitations.
+- [`README.md`](README.md) — what the application is, requirements and quick start.
 - [`docs/usage.md`](docs/usage.md) — screen behavior, save retries and no-JavaScript fallbacks.
 - [`docs/development.md`](docs/development.md) — checks, browser suite, translations and CI.
 - [`docs/deployment.md`](docs/deployment.md) — Docker, private configuration and production runtime.
@@ -15,18 +15,19 @@ repository.
 
 ## Scope and documentation ownership
 
-The [README](README.md#features) is the source of truth for implemented features
-and deliberate limitations; do not duplicate that inventory here. Do not
-implement a feature outside the current scope without agreeing it with the
-maintainer first. A planned feature is not an implemented capability.
+README, `docs/` and `SECURITY.md` are for end users and operators: what the
+application is, and how to install, configure, operate and use it as it is now.
+They do not inventory implemented features and they do not describe planned ones;
+a feature list in user documentation turns into a maintenance burden and a
+promise. Remaining work and candidate features live only in the ignored private
+`planning/` directory. Do not implement a feature outside the current scope
+without agreeing it with the maintainer first.
 
-Maintained documentation describes current behavior only. Keep each procedure in
-one canonical guide and link to it rather than copying it. Do not add public
-roadmap documents, milestone identifiers, changelogs or claims about verification
-that has not been performed.
+Keep each procedure in one canonical guide and link to it rather than copying it.
+Do not add public roadmap documents, milestone identifiers, changelogs or claims
+about verification that has not been performed.
 
-Keep the next-step checklist in the ignored private `planning/` directory when
-available. Keep it concise and focused on remaining work; do not accumulate
+Keep the planning file concise and focused on remaining work; do not accumulate
 planning history or verification logs there, and do not publish the planning
 workspace or copy its status into maintained documentation.
 

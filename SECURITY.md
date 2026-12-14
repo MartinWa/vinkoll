@@ -32,7 +32,7 @@ manages accounts and password resets. Do not add accounts for untrusted users.
 
 Wine photos are private: display copies are stripped of phone metadata, and
 originals are served only to signed-in users. The application serves its own
-static assets, stores all data locally, and sends no telemetry. The planned
+static assets, stores all data locally, and sends no telemetry. The
 Systembolaget integration is the only outbound service; ordinary cellar
 functions keep working without provider access. Operator-run live diagnostics
 make outbound requests and must never run against production credentials.
