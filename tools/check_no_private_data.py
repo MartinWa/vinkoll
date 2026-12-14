@@ -28,9 +28,10 @@ from typing import BinaryIO
 
 SYMLINK_MODE = "120000"
 ALLOWED_PATHS = frozenset({".env.example"})
-# Reviewed synthetic provider fixtures: their JSON is invented, and the scan skips only
-# this directory, so a real export dropped anywhere else still fails.
+# Reviewed synthetic provider fixtures: only their JSON is exempt, so a database, export
+# or environment file dropped into the same directory still fails.
 ALLOWED_DIRECTORIES = ("tests/fixtures/systembolaget/",)
+ALLOWED_SUFFIXES = (".json",)
 BAD_SUFFIXES = (
     ".7z",
     ".bak",
@@ -121,7 +122,7 @@ class GitUnavailable(Exception):
 def is_violation(path: str) -> bool:
     if path in ALLOWED_PATHS:
         return False
-    if path.startswith(ALLOWED_DIRECTORIES):
+    if path.startswith(ALLOWED_DIRECTORIES) and path.endswith(ALLOWED_SUFFIXES):
         return False
     candidate = PurePosixPath(path)
     if any(part in PRIVATE_DIRECTORIES for part in candidate.parts):

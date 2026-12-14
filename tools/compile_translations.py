@@ -89,6 +89,10 @@ def parse(source: Path) -> tuple[list[Entry], dict[str, str]]:
             field = "plural"
             entry.msgid_plural = _unquote(line)
         elif line.startswith("msgid"):
+            if entry.obsolete:
+                # A "#~" block was skipped without being parsed; the entry that follows
+                # it is a live one and must not inherit the obsolete flag.
+                entry = Entry()
             if entry.msgid or entry.msgstr or entry.msgstr_plural:
                 flush()
                 entry.line = number
@@ -190,9 +194,10 @@ def catalogue_problems(source: Path) -> list[str]:
 
 
 def _header_text(header: dict[str, str]) -> str:
-    """The header as the .mo stores it, keeping the parsed fields and the charset."""
+    """The header as the .mo stores it, with the charset the writer actually emits."""
     fields = {name: value for name, value in header.items() if value}
-    fields.setdefault("Content-Type", "text/plain; charset=utf-8")
+    # The bytes are always UTF-8, so the declaration says so whatever the .po carried.
+    fields["Content-Type"] = "text/plain; charset=UTF-8"
     return "".join(f"{name}: {value}\n" for name, value in fields.items())
 
 
@@ -204,11 +209,11 @@ def _catalogue_pairs(source: Path) -> dict[str, str]:
         if entry.obsolete or not entry.msgid:
             continue
         if entry.msgid_plural:
-            singular = entry.msgstr_plural.get(0, "")
-            plural = entry.msgstr_plural.get(1, "")
-            pairs[entry.msgid] = singular
-            pairs[entry.msgid_plural] = plural
-            pairs[f"{entry.msgid}\x00{entry.msgid_plural}"] = f"{singular}\x00{plural}"
+            forms = [entry.msgstr_plural.get(index, "") for index in sorted(entry.msgstr_plural)]
+            pairs[entry.msgid] = forms[0] if forms else ""
+            if len(forms) > 1:
+                pairs[entry.msgid_plural] = forms[1]
+            pairs[f"{entry.msgid}\x00{entry.msgid_plural}"] = "\x00".join(forms)
         else:
             pairs[entry.msgid] = entry.msgstr
     return pairs
@@ -251,15 +256,18 @@ def write_mo(pairs: dict[str, str], destination: Path) -> None:
 
 
 def stale_catalogues() -> list[Path]:
-    """The compiled files that are missing or no longer match their catalogue."""
+    """The compiled files that are missing, out of date, or left behind by a rename."""
+    sources = catalogue_paths()
     stale = []
-    for source in catalogue_paths():
+    for source in sources:
         destination = source.with_suffix(".mo")
         if not destination.exists() or destination.read_bytes() != _mo_bytes(
             _catalogue_pairs(source)
         ):
             stale.append(destination)
-    return stale
+    expected = {source.with_suffix(".mo") for source in sources}
+    stale.extend(path for path in SOURCE_DIR.glob("*/LC_MESSAGES/*.mo") if path not in expected)
+    return sorted(stale)
 
 
 def compile_catalogs(output: Path | None = None) -> list[Path]:

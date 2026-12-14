@@ -44,7 +44,7 @@ if (-not $Version) {
 if ($Version -cnotmatch "^$stablePattern") {
     throw 'Release versions must use X.Y.Z without a v prefix or prerelease suffix.'
 }
-if ($tags -ccontains $Version) {
+if ($tags | Where-Object { ($_ -creplace '^v', '') -ceq $Version }) {
     throw "Tag $Version already exists."
 }
 $commit = Invoke-Git rev-parse --verify HEAD

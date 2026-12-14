@@ -30,6 +30,10 @@ def test_ordinary_and_explicitly_allowed_paths_pass(path):
         "records.csv",
         "backup.tar",
         "tests/fixtures/other-dump.json",  # only the reviewed directory is exempt
+        # The exemption covers the reviewed JSON, not every file in that directory.
+        "tests/fixtures/systembolaget/.env",
+        "tests/fixtures/systembolaget/export.sqlite3",
+        "tests/fixtures/systembolaget/notes.csv",
     ],
 )
 def test_private_or_ignored_shapes_are_reported(path):
@@ -39,12 +43,18 @@ def test_private_or_ignored_shapes_are_reported(path):
 @pytest.mark.parametrize(
     ("line", "label"),
     [
-        (b'SECRET_KEY = "0123456789abcdef0123456789abcdef"', "assigned secret"),
-        (b"VINKOLL_SECRET_KEY=0123456789abcdef0123456789abcdef", "assigned secret"),
-        (b"-----BEGIN RSA PRIVATE KEY-----", "private key block"),
-        (b"AKIAIOSFODNN7EXAMPLE", "AWS access key"),
-        (rb"path = 'C:\Users\someone\wine'", "absolute host path"),
-        (b"contact person@vendor.se", "email address"),
+        (
+            b'SECRET_KEY = "0123456789abcdef0123456789abcdef"',  # hygiene: allow
+            "assigned secret",
+        ),
+        (
+            b"VINKOLL_SECRET_KEY=0123456789abcdef0123456789abcdef",  # hygiene: allow
+            "assigned secret",
+        ),
+        (b"-----BEGIN RSA PRIVATE KEY-----", "private key block"),  # hygiene: allow
+        (b"AKIAIOSFODNN7EXAMPLE", "AWS access key"),  # hygiene: allow
+        (rb"path = 'C:\Users\someone\wine'", "absolute host path"),  # hygiene: allow
+        (b"contact person@vendor.se", "email address"),  # hygiene: allow
     ],
 )
 def test_private_content_on_a_line_is_reported(line, label):
