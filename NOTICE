@@ -4,10 +4,16 @@ Copyright 2026 Vinkoll contributors
 
 Required Notice: Copyright 2026 Vinkoll contributors
 
-This project is licensed under the PolyForm Noncommercial License 1.0.0. The
-complete, unmodified license text is in LICENSE; this notice does not add or
-change any permission.
+This project uses the PolyForm Noncommercial License 1.0.0. The complete,
+unmodified terms are in LICENSE; this notice adds no permissions or restrictions.
+It is source-available software, not OSI open source.
 
-Separately licensed dependencies retain their own terms. See `static/vendor/`
-for the pinned, locally served HTMX license and the license files shipped with
-the installed Python distributions.
+Noncommercial use — a home, a nonprofit, teaching or research — is free and needs
+nothing further. Any commercial use requires a separate paid license from the
+copyright holder; open a topic in the repository's Discussions to arrange one.
+
+Separately licensed dependencies retain their own terms and license notices,
+including the files shipped with the installed Python distributions and container
+inputs. See `static/vendor/` for the pinned, locally served HTMX license.
+
+Code copied or derived from this project remains subject to LICENSE.

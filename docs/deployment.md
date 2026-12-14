@@ -22,6 +22,24 @@ Generate a secret key with `python -c "import secrets; print(secrets.token_urlsa
 Create the data directory and give the configured UID/GID ownership before
 starting.
 
+## Images
+
+Released images are published to GHCR:
+
+```sh
+docker pull ghcr.io/martinwa/vinkoll:latest
+```
+
+Pin a version (`ghcr.io/martinwa/vinkoll:1.0.0`) or, better, a digest
+(`ghcr.io/martinwa/vinkoll@sha256:...`) in `VINKOLL_IMAGE` for an installation you
+do not want to change underneath you. To run a build from a working copy instead,
+use `docker compose build` with `VINKOLL_IMAGE=vinkoll:local`. Each release is
+built from scratch, audited and published with attestations, so a published image
+carries current OS packages; rebuild locally with `docker build --no-cache` when
+deploying a local build. `latest` follows the newest stable release, and
+`tools/audit_image.sh IMAGE` audits any image for HIGH and CRITICAL
+vulnerabilities and optionally writes its SPDX SBOM.
+
 ## Initialize and start
 
 ```sh
@@ -73,6 +91,5 @@ Before upgrading, back up the data directory as described in
 tag or digest with each backup. Pull or build the new `VINKOLL_IMAGE`, then
 restart; migrations apply on startup.
 
-A versioned image and release channel are planned; until then, build the image
-locally from a known commit (`docker build --target production -t vinkoll:local .`)
-and verify with `python tools/smoke.py vinkoll:local` before deploying.
+A release is published only after its image passes CI and the production probe;
+verify a local build with `python tools/smoke.py vinkoll:local` before deploying.

@@ -28,7 +28,7 @@ Inventory changes and their history are saved together. Retrying a bottle additi
 
 ## Scope and limitations
 
-Vinkoll is intended for private, trusted use behind an HTTPS reverse proxy, with accounts only for the household or small group sharing the cellar. Live Systembolaget store availability checks are planned but not part of the application yet; the preferred store is currently a name and ID. Search and import need outbound internet access, and every cellar screen keeps working without it. An imported product image is a local copy fetched once from Systembolaget; no licence to redistribute supplier images has been reviewed, so nothing exports or republishes it. A versioned image and release channel, scheduled backups, and a NAS deployment guide are planned. See [docs/usage.md](docs/usage.md) for current screen behavior.
+Vinkoll is intended for private, trusted use behind an HTTPS reverse proxy, with accounts only for the household or small group sharing the cellar. Live Systembolaget store availability checks are planned but not part of the application yet; the preferred store is currently a name and ID. Search and import need outbound internet access, and every cellar screen keeps working without it. An imported product image is a local copy fetched once from Systembolaget; no licence to redistribute supplier images has been reviewed, so nothing exports or republishes it. Released images are published to GHCR for `linux/amd64` and `linux/arm64`, with a stable version tag and `latest`; scheduled backups and a NAS deployment guide are planned. See [docs/usage.md](docs/usage.md) for current screen behavior.
 
 ## Requirements
 
