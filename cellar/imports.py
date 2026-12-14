@@ -35,8 +35,23 @@ MESSAGES = {
 }
 
 
+STORE_MESSAGES = {
+    "unavailable": _(
+        "Systembolaget could not be reached. Try again later or enter the store manually."
+    ),
+    "rate_limited": _("Systembolaget is limiting requests right now. Try again in a few minutes."),
+    "malformed": _(
+        "Systembolaget sent an answer Vinkoll could not read. Enter the store manually instead."
+    ),
+}
+
+
 def message(reason):
     return MESSAGES.get(reason, MESSAGES["unavailable"])
+
+
+def store_message(reason):
+    return STORE_MESSAGES.get(reason, STORE_MESSAGES["unavailable"])
 
 
 def groups(products):

@@ -38,7 +38,7 @@ If a session expires while saving, sign in again to recover the form. Browser dr
 
 ## Preferred store
 
-The preferred Systembolaget store is currently entered as a name and ID; leading zeroes are preserved. Live store lookup and availability checks follow in a later stage.
+The preferred Systembolaget store can be searched by name or city in **Inställningar**, or entered manually as a name and ID; leading zeroes are preserved. Live store availability checks follow in a later stage.
 
 ## Sign-in
 

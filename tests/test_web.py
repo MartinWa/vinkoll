@@ -459,33 +459,56 @@ def test_store_search_returns_htmx_partial_and_handles_provider_errors(client, a
     ):
         err = client.get("/settings/store/search/?store_q=Central", HTTP_HX_REQUEST="true")
         assert err.status_code == 200
-        assert "notice error" in err.content.decode()
+        err_html = err.content.decode()
+        assert "notice error" in err_html
+        assert "butiken manuellt" in err_html and "vinet manuellt" not in err_html
 
 
 def test_timeline_shows_concise_diffs_without_collapsibles(client, actor, stocked, wine):
     bottle = wine.bottles.first()
+    new_location = Location.objects.create(name="Upper rack")
     edit_bottle(
         token=uuid4(),
         actor=actor,
         bottle_id=bottle.pk,
         version=bottle.version,
-        location_id=bottle.location_id,
+        location_id=new_location.pk,
         vintage_kind=Bottle.Vintage.YEAR,
         vintage_year=2022,
-        purchase_price=bottle.purchase_price,
+        purchase_price=321,
     )
     client.force_login(actor)
     response = client.get("/timeline/?action=correct")
     assert response.status_code == 200
     html = response.content.decode()
     assert "<details" not in html
-    assert "2022" in html
-    assert len(response.context["entries"][0]["diffs"]) == 1
+    assert "2×" not in html
+    assert f"#{bottle.pk}" in html
+    entry = response.context["entries"][0]
+    assert entry["count"] == 1 and entry["bottle_id"] == bottle.pk
+    diff_labels = {label for label, _before, _after in entry["diffs"]}
+    assert len(diff_labels) == 3
+    assert "2022" in html and "Upper rack" in html and "321" in html
 
 
-def test_quick_review_from_wines_returns_to_wines_with_context(client, actor, wine):
+def test_quick_review_from_detail_and_wines_return_to_origin(client, actor, wine):
     client.force_login(actor)
-    response = client.post(
+    detail_html = client.get(f"/wines/{wine.pk}/").content.decode()
+    assert 'name="return_to" value="detail"' in detail_html
+    from_detail = client.post(
+        f"/wines/{wine.pk}/reviews/add/",
+        {
+            "token": str(uuid4()),
+            "date": "2026-12-14",
+            "score": "3.0",
+            "notes": "",
+            "return_to": "detail",
+        },
+    )
+    assert from_detail.status_code == 302
+    assert from_detail.url.startswith(f"/wines/{wine.pk}/")
+
+    from_wines = client.post(
         f"/wines/{wine.pk}/reviews/add/?q=Example",
         {
             "token": str(uuid4()),
@@ -495,9 +518,9 @@ def test_quick_review_from_wines_returns_to_wines_with_context(client, actor, wi
             "return_to": "wines",
         },
     )
-    assert response.status_code == 302
-    assert response.url == "/wines/?q=Example"
-    assert wine.reviews.count() == 1
+    assert from_wines.status_code == 302
+    assert from_wines.url == "/wines/?q=Example"
+    assert wine.reviews.count() == 2
 
 
 def test_add_bottle_from_wines_preselects_wine_and_returns_to_wines(client, actor, wine):

@@ -1,7 +1,7 @@
 {% extends 'base.html' %}{% load i18n %}
 {% block content %}
 <div class="list-toolbar">
-  <form method="get" action="{% url 'wines' %}" class="toolbar-search" hx-get="{% url 'wines' %}" hx-target="#wine-results" hx-select="#wine-results" hx-swap="outerHTML" hx-push-url="true" hx-trigger="submit, input changed delay:250ms from:#q, search from:#q">
+  <form method="get" action="{% url 'wines' %}" class="toolbar-search" hx-get="{% url 'wines' %}" hx-target="#wine-results" hx-select="#wine-results" hx-swap="outerHTML" hx-push-url="true" hx-trigger="submit, input changed delay:250ms from:#q">
     {% if archived %}<input type="hidden" name="archived" value="1">{% endif %}
     <label for="q" class="sr-only">{% translate 'Search saved wines' %}</label>
     <div class="search-field">

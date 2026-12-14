@@ -84,7 +84,7 @@
       </div>
 
       <div class="field-cell span-2">
-        <span class="field-label">{{ form.photo.label }}</span>
+        {{ form.photo.label_tag }}
         {{ form.photo.errors }}
         <div class="photo-editor" data-photo-editor>
           {% if display_photo %}

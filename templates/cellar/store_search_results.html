@@ -14,7 +14,7 @@
         {% csrf_token %}
         <input type="hidden" name="store_id" value="{{ store.site_id }}">
         <input type="hidden" name="store_name" value="{{ store.name }}">
-        <button type="submit" class="secondary compact-btn" data-pick-store data-store-id="{{ store.site_id }}" data-store-name="{{ store.name }}">{% translate 'Choose' %}</button>
+        <button type="submit" class="secondary compact-btn">{% translate 'Choose' %}</button>
       </form>
     </li>
     {% endfor %}

@@ -563,41 +563,44 @@ def _timeline_entry(operation):
             "snapshot": "",
         }
     first = events[0]
-    count = len(events)
+    last = events[-1]
+    bottle_ids = {event.bottle_id for event in events}
+    count = len(bottle_ids)
     wine_ids = {event.bottle.wine_id for event in events}
     wine_id = first.bottle.wine_id if len(wine_ids) == 1 else None
     wine_name = first.current.get("wine_name", "") if len(wine_ids) == 1 else ""
+    action = " · ".join(dict.fromkeys(event.get_reason_display() for event in events))
     diffs = []
     snapshot = ""
     if first.previous:
         if count == 1:
-            diffs = _event_diffs(first.previous, first.current)
+            diffs = _event_diffs(first.previous, last.current)
         else:
             # Summarize bulk moves (e.g., location reassignment) concisely.
             prev_loc = _location_text(first.previous)
-            curr_loc = _location_text(first.current)
+            curr_loc = _location_text(last.current)
             if prev_loc != curr_loc:
                 diffs = [(_("Location"), prev_loc, curr_loc)]
         if not diffs and first.reason in {"consume", "gift", "loss", "adjustment"}:
             snapshot = " · ".join(
                 [
-                    _vintage_text(first.current),
-                    _location_text(first.current),
-                    _price_text(first.current),
+                    _vintage_text(last.current),
+                    _location_text(last.current),
+                    _price_text(last.current),
                 ]
             )
     else:
         snapshot = " · ".join(
             [
-                _vintage_text(first.current),
-                _location_text(first.current),
-                _price_text(first.current),
+                _vintage_text(last.current),
+                _location_text(last.current),
+                _price_text(last.current),
             ]
         )
     return {
         "operation": operation,
         "kind": first.reason,
-        "action": first.get_reason_display(),
+        "action": action,
         "wine_id": wine_id,
         "wine_name": wine_name,
         "review": None,
@@ -815,7 +818,7 @@ def store_search(request):
         try:
             stores = systembolaget.search_stores(query)
         except ProviderError as exc:
-            error = imports.message(exc.reason)
+            error = imports.store_message(exc.reason)
     context = {
         "store_q": query,
         "store_results": stores,

@@ -757,3 +757,9 @@ msgstr "Ta bort"
 
 msgid "Add bottle"
 msgstr "Lägg till flaska"
+
+msgid "Systembolaget could not be reached. Try again later or enter the store manually."
+msgstr "Systembolaget kunde inte nås. Försök igen senare eller ange butiken manuellt."
+
+msgid "Systembolaget sent an answer Vinkoll could not read. Enter the store manually instead."
+msgstr "Systembolaget skickade ett svar som Vinkoll inte kunde läsa. Ange butiken manuellt i stället."

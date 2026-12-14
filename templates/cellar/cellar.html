@@ -1,7 +1,7 @@
 {% extends 'base.html' %}{% load i18n %}
 {% block content %}
 <div class="list-toolbar">
-  <form method="get" action="{% url 'cellar' %}" class="toolbar-search" hx-get="{% url 'cellar' %}" hx-target="#cellar-results" hx-select="#cellar-results" hx-swap="outerHTML" hx-push-url="true" hx-trigger="submit, input changed delay:250ms from:#q, search from:#q, change from:#location">
+  <form method="get" action="{% url 'cellar' %}" class="toolbar-search" hx-get="{% url 'cellar' %}" hx-target="#cellar-results" hx-select="#cellar-results" hx-swap="outerHTML" hx-push-url="true" hx-trigger="submit, input changed delay:250ms from:#q, change from:#location">
     <label for="q" class="sr-only">{% translate 'Search saved wines' %}</label>
     <div class="search-field">
       <span class="search-icon" aria-hidden="true">⌕</span>

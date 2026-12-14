@@ -47,7 +47,7 @@ async page => {
   await page.locator('#id_photo').setInputFiles({name: 'phone.png', mimeType: 'image/png', buffer: Buffer.from(photo, 'base64')});
   await page.getByRole('button', {name: 'Spara', exact: true}).click();
   await page.locator('#q').fill(name.toUpperCase());
-  await page.getByRole('button', {name: 'Sök', exact: true}).click();
+  await page.locator('#q').press('Enter');
   await page.waitForURL(url => url.searchParams.get('q') === name.toUpperCase());
   const card = page.locator('.wine-card').filter({hasText: name});
   assert(await page.locator('.wine-card').count() === 1, 'Unicode search did not isolate saved profile');
@@ -89,10 +89,10 @@ async page => {
   await page.locator('#id_purchase_price').fill('0');
   await page.getByRole('button', {name: 'Spara', exact: true}).click();
   await page.locator('#q').fill(name.toUpperCase());
+  await page.locator('details.filter-popover summary').click();
   await page.locator('#location').selectOption(locationId);
-  await page.getByRole('button', {name: 'Sök', exact: true}).click();
   await page.waitForURL(url => url.searchParams.get('q') === name.toUpperCase() && url.searchParams.get('location') === locationId);
-  assert(await card.getByText('3,5/5 ★', {exact: false}).count() === 1, 'Card latest score missing');
+  assert(await card.getByText('3,5/5', {exact: false}).count() === 1, 'Card latest score missing');
   await card.getByRole('link', {name, exact: true}).click();
   await page.getByRole('link', {name: /Redigera flaska/}).first().click();
   await page.locator('#id_location').selectOption('');
@@ -155,7 +155,8 @@ async page => {
   await page.setViewportSize({width: 320, height: 740});
   await overflow();
   await page.goto(base + '/wines/?archived=1&q=' + encodeURIComponent(name));
-  await card.getByRole('link', {name: 'Återställ', exact: true}).click();
+  await card.getByRole('link', {name: 'Redigera', exact: true}).click();
+  await page.getByRole('link', {name: 'Återställ', exact: true}).click();
   await page.getByRole('button', {name: 'Bekräfta', exact: true}).click();
   await page.goto(base + '/bottles/add/');
   assert(await page.locator('#id_wine option[value="' + wineId + '"]').count() === 1, 'Restored profile missing from add selector');

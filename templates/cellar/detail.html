@@ -18,12 +18,10 @@
     <div class="detail-badges">
       <span class="type-pill type-pill-inline type-{{ wine.wine_type }}">{{ wine.get_wine_type_display }}</span>
       {% if wine.archived %}<span class="status-pill status-archived">{% translate 'Archived' %}</span>{% endif %}
-      <div class="card-stars" data-star-review data-wine-name="{{ wine.name }}" data-review-url="{% url 'review_add' wine.pk %}{{ context_suffix }}" data-token="{{ wine.review_token }}" data-current-score="{{ wine.latest_score|default:'' }}">
-        {% for n in '12345' %}
-        <a href="{% url 'review_add' wine.pk %}{{ context_suffix }}" class="star-btn" data-pick-score="{{ n }}.0" aria-label="{% blocktranslate with score=n %}Rate {{ score }} out of 5{% endblocktranslate %}">★</a>
-        {% endfor %}
+      <a href="{% url 'review_add' wine.pk %}{{ context_suffix }}" class="rating-trigger" data-star-review data-wine-name="{{ wine.name }}" data-review-url="{% url 'review_add' wine.pk %}{{ context_suffix }}" data-token="{{ wine.review_token }}" data-current-score="{{ wine.latest_score|default:'' }}">
+        <span class="stars-display" style="--rating: {{ wine.latest_score|default:0 }};" aria-hidden="true">★★★★★</span>
         <span class="rating-text">{% if wine.latest_score != None %}{{ wine.latest_score|floatformat:'-1' }}/5{% else %}{% translate 'Rate' %}{% endif %}</span>
-      </div>
+      </a>
     </div>
 
     <h1>{{ wine.name }}</h1>
@@ -113,5 +111,5 @@
     </div>
   </section>
 </div>
-{% include 'cellar/quick_review_dialog.html' with return_to='' %}
+{% include 'cellar/quick_review_dialog.html' with return_to='detail' %}
 {% endblock %}

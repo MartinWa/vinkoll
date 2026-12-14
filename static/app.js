@@ -141,19 +141,14 @@ function initializePage() {
 
   setupQuickReviewDialog();
   const dialog = document.getElementById('quick-review-dialog');
-  for (const strip of document.querySelectorAll('[data-star-review]')) {
-    if (initialized.has(strip)) continue;
-    initialized.add(strip);
-    paintStars(strip, strip.dataset.currentScore);
-    for (const star of strip.querySelectorAll('[data-pick-score]')) {
-      star.addEventListener('mouseenter', () => paintStars(strip, star.dataset.pickScore));
-      star.addEventListener('click', event => {
-        if (!dialog || typeof dialog.showModal !== 'function') return;
-        event.preventDefault();
-        dialog._openForWine(strip.dataset, star.dataset.pickScore);
-      });
-    }
-    strip.addEventListener('mouseleave', () => paintStars(strip, strip.dataset.currentScore));
+  for (const trigger of document.querySelectorAll('[data-star-review]')) {
+    if (initialized.has(trigger)) continue;
+    initialized.add(trigger);
+    trigger.addEventListener('click', event => {
+      if (!dialog || typeof dialog.showModal !== 'function') return;
+      event.preventDefault();
+      dialog._openForWine(trigger.dataset, trigger.dataset.currentScore || '');
+    });
   }
 
   for (const editor of document.querySelectorAll('[data-photo-editor]')) {
