@@ -12,9 +12,14 @@
       <h1>{% translate 'Import from Systembolaget' %}</h1>
       <p class="muted compact-desc">{% translate 'Search by name, producer or article number. Saving creates a wine profile without bottles.' %}</p>
     </div>
-    <form method="get" action="{% url 'wine_import' %}" class="inline-add-form import-search-form">
+    <form method="get" action="{% url 'wine_import' %}" class="import-search-form">
       <label for="q" class="sr-only">{% translate 'Search Systembolaget' %}</label>
       <input type="search" id="q" name="q" value="{{ q }}" maxlength="200" required placeholder="{% translate 'Search Systembolaget' %}">
+      <label for="import-type" class="sr-only">{% translate 'Type' %}</label>
+      <select id="import-type" name="type" aria-label="{% translate 'Type' %}">
+        <option value="">{% translate 'All types' %}</option>
+        {% for value, label in type_choices %}<option value="{{ value }}" {% if selected_type == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
       <button type="submit">{% translate 'Search' %}</button>
     </form>
   </section>

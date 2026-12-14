@@ -1101,7 +1101,16 @@ textarea { resize: vertical; min-height: 82px; }
 .import-shell { max-width: 860px; margin: 0 auto; }
 .import-search-card { margin-bottom: 16px; }
 .import-search-head { margin-bottom: 12px; }
-.import-search-form { margin-bottom: 0; }
+.import-search-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 0;
+}
+.import-search-form input[type="search"] { flex: 2 1 220px; min-width: 0; }
+.import-search-form select { flex: 0 1 180px; min-width: 140px; }
+.import-search-form button { flex-shrink: 0; }
 .import-results { display: flex; flex-direction: column; gap: 12px; }
 .import-card {
   flex-direction: row;

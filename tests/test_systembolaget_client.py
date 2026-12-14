@@ -272,3 +272,25 @@ def test_product_thumbnail_fetches_small_variant_and_caches(monkeypatch):
         "https://product-cdn.systembolaget.se/productimages/1/1_200.png"
     ]
     assert client.product_thumbnail("unknown") is None
+
+
+def test_search_passes_and_enforces_wine_type_filter(monkeypatch):
+    payload = (
+        b'{"metadata": {"nextPage": -1}, "products": ['
+        b'{"productId": "1", "productNumber": "101", "productNameBold": "Red", '
+        b'"categoryLevel1": "Vin", "categoryLevel2": "R\\u00f6tt vin", "volume": 750},'
+        b'{"productId": "2", "productNumber": "102", "productNameBold": "White", '
+        b'"categoryLevel1": "Vin", "categoryLevel2": "Vitt vin", "volume": 750}'
+        b"]}"
+    )
+
+    def handler(request):
+        if "/productsearch/search" in request.full_url:
+            return 200, payload
+        return 200, b'src="/_next/static/chunks/app.js" NEXT_PUBLIC_API_KEY_APIM:"k1"'
+
+    calls = install(monkeypatch, handler)
+    page = client.search("Piemonte", 1, "Rött vin")
+    assert [p.article_number for p in page.products] == ["101"]
+    search_urls = [req.full_url for req in calls if "/productsearch/search" in req.full_url]
+    assert len(search_urls) == 1 and "categoryLevel2=R%C3%B6tt+vin" in search_urls[0]

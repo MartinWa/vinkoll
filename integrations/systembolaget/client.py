@@ -151,12 +151,15 @@ def api_json(url):
     return _json(status, body)
 
 
-def search(query, page=1):
+def search(query, page=1, wine_type=""):
     """One page of wine products for a name, producer, article number or product link."""
     text = _query_text(query)
     if not text:
         return SearchPage((), None)
-    return _cached(("search", text, page), SEARCH_TTL, lambda: _search(text, page))
+    category2 = _text(wine_type)
+    return _cached(
+        ("search", text, page, category2), SEARCH_TTL, lambda: _search(text, page, category2)
+    )
 
 
 def product(article_number):
@@ -199,19 +202,16 @@ def _search_stores(text):
     return tuple(stores)
 
 
-def _search(text, page):
-    url = (
-        API
-        + "/productsearch/search?"
-        + urllib.parse.urlencode(
-            {
-                "textQuery": text,
-                "size": PAGE_SIZE,
-                "page": page,
-                "categoryLevel1": WINE_CATEGORY,
-            }
-        )
-    )
+def _search(text, page, category2=""):
+    params = {
+        "textQuery": text,
+        "size": PAGE_SIZE,
+        "page": page,
+        "categoryLevel1": WINE_CATEGORY,
+    }
+    if category2:
+        params["categoryLevel2"] = category2
+    url = API + "/productsearch/search?" + urllib.parse.urlencode(params)
     data = api_json(url)
     rows = data.get("products")
     if not isinstance(rows, list):
@@ -223,6 +223,7 @@ def _search(text, page):
         for row in rows
         if isinstance(row, dict)
         if (item := _product(row)).category == WINE_CATEGORY
+        and (not category2 or item.type == category2)
     )
     return SearchPage(products, next_page if isinstance(next_page, int) and next_page > 0 else None)
 

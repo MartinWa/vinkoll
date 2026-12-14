@@ -316,3 +316,16 @@ def test_import_preview_thumbnail_serves_cached_image_and_rejects_unknown(signed
     assert ok.content == b"png-bytes"
     monkeypatch.setattr(provider, "product_thumbnail", lambda article: None)
     assert signed_in.get("/wines/import/image/9900101/").status_code == 404
+
+
+def test_import_search_type_filter_passes_category_and_survives_paging(signed_in, monkeypatch):
+    seen = []
+
+    def search(query, page=1, wine_type=""):
+        seen.append((query, page, wine_type))
+        return SearchPage((synthetic(),), 2 if page == 1 else None)
+
+    monkeypatch.setattr(provider, "search", search)
+    html = signed_in.get("/wines/import/", {"q": "Piemonte", "type": "red"}).content.decode()
+    assert seen == [("Piemonte", 1, "Rött vin")]
+    assert "type=red" in html and "page=2" in html

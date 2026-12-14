@@ -21,6 +21,8 @@ WINE_TYPES = {
     "Starkvin": Wine.Type.FORTIFIED,
     "Dessertvin": Wine.Type.DESSERT,
 }
+TYPE_TO_CATEGORY = {code: category for category, code in WINE_TYPES.items()}
+FILTER_TYPES = [(code, Wine.Type(code).label) for code in TYPE_TO_CATEGORY]
 
 MESSAGES = {
     "unavailable": _(

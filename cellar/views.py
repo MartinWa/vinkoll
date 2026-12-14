@@ -280,12 +280,18 @@ def wine_import(request):
             is_wine_form=True,
         )
     products, next_page, failed = (), None, False
+    wine_type = request.GET.get("type", "").strip()
+    if wine_type not in imports.TYPE_TO_CATEGORY:
+        wine_type = ""
     if request.method == "POST":
         # The search button in the Add wine form posts the name it should look up.
         return redirect(with_query(reverse("wine_import"), {"q": query}))
     if query:
         try:
-            found = systembolaget.search(query, page)
+            if wine_type:
+                found = systembolaget.search(query, page, imports.TYPE_TO_CATEGORY[wine_type])
+            else:
+                found = systembolaget.search(query, page)
         except ProviderError as exc:
             # A provider failure must never read as "no such wine".
             failed = True
@@ -297,14 +303,20 @@ def wine_import(request):
         "cellar/import.html",
         {
             "q": query,
+            "selected_type": wine_type,
+            "type_choices": imports.FILTER_TYPES,
             "searched": bool(query) and not failed,
             "groups": imports.groups(products),
             "back_url": catalogue_url(request),
             "manual_url": reverse("wine_create"),
-            "previous_url": with_query(reverse("wine_import"), {"q": query, "page": page - 1})
+            "previous_url": with_query(
+                reverse("wine_import"), {"q": query, "type": wine_type, "page": page - 1}
+            )
             if page > 1
             else "",
-            "next_url": with_query(reverse("wine_import"), {"q": query, "page": next_page})
+            "next_url": with_query(
+                reverse("wine_import"), {"q": query, "type": wine_type, "page": next_page}
+            )
             if next_page
             else "",
         },
