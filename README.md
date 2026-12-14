@@ -15,25 +15,9 @@ A self-hosted wine cellar for a household or small group. Keep track of your win
 
 The interface is Swedish and works on phones and desktops. Every active account shares the same catalogue and inventory. Wine details can be searched and imported from Systembolaget or entered manually, and all cellar data is stored locally.
 
-## Features
+## Deployment boundary
 
-- Wine profiles with producer, origin, grapes, bottle size, general notes, and optional Systembolaget product links.
-- Systembolaget search and import by name, producer, article number or product link, with one row per wine and a package-size choice, an editable preview and duplicate detection. The retail price is kept separate from the price paid per bottle. An imported profile keeps a private copy of the product image; an uploaded photo is shown instead and is never replaced by provider data.
-- Individual bottles with a vintage, storage location, and purchase price.
-- Location-filtered cellar views, bottle consumption, corrections, and moves.
-- Local search across saved names, producers, origins, grapes and article numbers.
-- Private phone photos, general notes, and dated reviews with 1–5 half-star scores.
-- Gifts, losses, and inventory adjustments recorded separately from consumption.
-- Inventory history and wine archiving/restoration that preserve existing bottles and history.
-- Location archiving/reassignment and a shared preferred store with Systembolaget store search or manual entry.
-- Separate Markdown snapshots of all wines/reviews and current bottles by location.
-- Username/password sign-in, password changes, and operator-managed accounts.
-
-Inventory changes and their history are saved together. Retrying a bottle addition or consumption does not repeat the change, and concurrent bottle edits are detected before saving. Forms preserve unsaved input after a session expires.
-
-## Scope and limitations
-
-Vinkoll is intended for private, trusted use behind an HTTPS reverse proxy, with accounts only for the household or small group sharing the cellar. Live Systembolaget store availability checks are planned but not part of the application yet. Search and import need outbound internet access, and every cellar screen keeps working without it. An imported product image is a local copy fetched once from Systembolaget; no licence to redistribute supplier images has been reviewed, so nothing exports or republishes it. Released images are published to GHCR for `linux/amd64` and `linux/arm64`, with a stable version tag and `latest`; scheduled backups and a NAS deployment guide are planned. See [docs/usage.md](docs/usage.md) for current screen behavior.
+Vinkoll is intended for private, trusted use behind an HTTPS reverse proxy, with accounts only for the household or small group sharing the cellar. Search and import need outbound internet access; every cellar screen keeps working without it. An imported product image is a local copy fetched once from Systembolaget, and no licence to redistribute supplier images has been reviewed, so nothing exports or republishes it. Released images are published to GHCR for `linux/amd64` and `linux/arm64`, with a stable version tag and `latest`.
 
 ## Requirements
 

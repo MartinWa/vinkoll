@@ -17,7 +17,6 @@ from decimal import Decimal
 
 WEBSITE = "https://www.systembolaget.se"
 API = "https://api-extern.systembolaget.se/sb-api-ecommerce/v1"
-CATALOGUE = "https://susbolaget.emrik.org/v1"
 USER_AGENT = "Vinkoll/0.1"
 TIMEOUT = 8
 MAX_BYTES = 4 * 1024 * 1024
@@ -33,6 +32,7 @@ STORE_SEARCH_TTL = 300
 THUMBNAIL_TTL = 1800
 THUMBNAIL_MISS_TTL = 60
 DETAIL_TTL = 14400
+LOOKUP_PAGES = 2
 CREDENTIAL_TTL = 3600
 DISCOVERY_CHUNKS = 40
 DISCOVERY_BUDGET = 60
@@ -164,11 +164,11 @@ def search(query, page=1, wine_type=""):
 
 
 def product(article_number):
-    """Cached detail for one full article number, or ``None`` when unknown."""
+    """Cached exact match for one full article number, or ``None`` when unknown."""
     number = _query_text(article_number)
     if not number.isdigit():
         raise ValueError(article_number)
-    return _cached(("product", number), DETAIL_TTL, lambda: _detail(number))
+    return _cached(("product", number), DETAIL_TTL, lambda: _lookup(number))
 
 
 def search_stores(query):
@@ -229,11 +229,20 @@ def _search(text, page, category2=""):
     return SearchPage(products, next_page if isinstance(next_page, int) and next_page > 0 else None)
 
 
-def _detail(number):
-    status, body = request(CATALOGUE + "/product/" + number)
-    if status == 404:
-        return None
-    return _product(_json(status, body))
+def _lookup(number):
+    """The row whose article number matches exactly; a numeric query is only a hint."""
+    page = 1
+    # shortcut: an exact full number ranks on the first page, so two pages is the
+    # safety margin before reporting not-found; widen it if upstream reorders numeric
+    # matches.
+    while page and page <= LOOKUP_PAGES:
+        found = _search(number, page)
+        for item in found.products:
+            if item.article_number == number:
+                return item
+        # A page must advance, or a repeated nextPage would spin on the same response.
+        page = found.next_page if (found.next_page or 0) > page else None
+    return None
 
 
 def _json(status, body):

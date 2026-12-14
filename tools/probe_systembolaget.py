@@ -127,15 +127,16 @@ def main():
     if args.proxy and urllib.parse.urlparse(args.proxy).hostname not in {"127.0.0.1", "localhost"}:
         parser.error("The diagnostic proxy must be a loopback test listener.")
     evidence = {"retrieved_at": datetime.now(UTC).isoformat(), "lookups": [], "searches": []}
-    for article in ["512301", "5123", "777000000000"]:
-        result = json_result("https://susbolaget.emrik.org/v1/product/" + article)
-        data = result.pop("data", None)
-        if isinstance(data, dict):
-            result["product"] = product_summary(data)
-        result["article"] = article
-        evidence["lookups"].append(result)
     key, evidence["authentication"] = discover_key()
     if key:
+        for article in ["512301", "5123", "777000000000"]:
+            result = search(article, key)
+            result["article"] = article
+            # The application treats an article number as an identity only on an exact match.
+            result["exact_match"] = next(
+                (row for row in result["products"] if row.get("productNumber") == article), None
+            )
+            evidence["lookups"].append(result)
         for query in [
             "Masi Campofiorin",
             "5123",

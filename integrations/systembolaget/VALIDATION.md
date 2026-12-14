@@ -2,7 +2,7 @@
 
 Validated on 11 November 2026, approximately 17:35–17:40 UTC. These are observations of changeable website-facing services, not a supported API guarantee. Stage 0 establishes contracts and an implementation choice; the application search/import and stock workflows remain Stages 3 and 4.
 
-**Result:** product search, individual lookup and direct store-stock requests work. Use direct backend adapters for search, store search and stock. Do not make the released v5 stock proxy a production dependency: its search ambiguity and outage behavior failed validation.
+**Result:** product search, article-number lookup through the same search and direct store-stock requests work. Use direct backend adapters for search, store search and stock. Do not make the released v5 stock proxy a production dependency: its search ambiguity and outage behavior failed validation.
 
 ## Search and product lookup
 
@@ -10,17 +10,17 @@ Validated on 11 November 2026, approximately 17:35–17:40 UTC. These are observ
 | --- | --- |
 | Search | `GET https://api-extern.systembolaget.se/sb-api-ecommerce/v1/productsearch/search?textQuery=…&size=10&page=1` |
 | Pagination | One-based pages; `metadata.nextPage == -1` means the end. Riesling pages 1 and 2 returned different results and valid previous/next page values. |
-| Individual lookup | `GET https://susbolaget.emrik.org/v1/product/{full_product_number}` |
+| Article-number lookup | The search route above with the full article number as `textQuery`; require the row whose `productNumber` matches exactly. |
 | Store search | `GET https://api-extern.systembolaget.se/sb-api-ecommerce/v1/sitesearch/site?q=…&includePredictions=false`; results in `siteSearchResults`, identity in string `siteId` |
 | Stock | `GET https://api-extern.systembolaget.se/sb-api-ecommerce/v1/stockbalance/store/{store_id}/{internal_product_id}/` |
 
 Name/producer search and short/full article search returned HTTP 200. A name query included 375, 750 and 1500 ml packages. Short article searches also returned partial matches, including beer. Full article `512301` returned one exact package in this sample; do not assume all numeric queries are unambiguous. Rank exact matches, filter supported wine categories and require package selection.
 
-Single-product lookup returned 200 for the full article number, and 404 for the short number and an invented nonexistent number. No bulk catalogue download was needed. A genuine discontinued product was not independently identified; not-found behavior was verified and missing metadata is covered synthetically.
+A full article number returned exactly the one matching package, while the short number returned eight rows including beer and an invented number returned none. An article number is therefore an identity only on an exact `productNumber` match, and an empty result is the not-found case. No bulk catalogue download was needed. A genuine discontinued product was not independently identified; missing metadata is covered synthetically. Vinkoll uses no separate detail route, so one credential covers search and lookup and a credential failure affects both.
 
 Observed wine data included grape blends, null vintages, omitted/empty grape lists and different sizes. Source vintage is a suggestion for later bottle entry, never an assertion about bottles owned. A null or missing vintage alone does not distinguish unknown vintage from non-vintage. Keep internal `productId`, full `productNumber` and short `productNumberShort` as separate strings.
 
-Product images appear in a `images` list on both search rows and the individual lookup, as `imageUrl` without a size or extension, plus `fileType`, and `imageModules` listing sizes `20`–`800` and `avif;webp;jpg;png`. The bare `imageUrl` returned 404; `_800.jpg`, `_800.png` and `_200.png` returned 200, while `_1600.png` and `_999.png` returned 404. Vinkoll therefore requests `_800.jpg` from `product-cdn.systembolaget.se` only, re-encodes it like an upload and keeps one private copy. Not every product is guaranteed to have a retrievable image; a failure is treated as absent, not as an outage of the profile save.
+Product images appear in a `images` list on search rows, as `imageUrl` without a size or extension, plus `fileType`, and `imageModules` listing sizes `20`–`800` and `avif;webp;jpg;png`. The bare `imageUrl` returned 404; `_800.jpg`, `_800.png` and `_200.png` returned 200, while `_1600.png` and `_999.png` returned 404. Vinkoll therefore requests `_800.jpg` from `product-cdn.systembolaget.se` only, re-encodes it like an upload and keeps one private copy. Not every product is guaranteed to have a retrievable image; a failure is treated as absent, not as an outage of the profile save.
 
 ## Upstream authentication
 
@@ -78,7 +78,7 @@ python tools/probe_systembolaget.py
 
 Optionally pass `--proxy http://127.0.0.1:PORT` for an isolated helper test. Evidence goes to ignored `test-results/stage0-live.json`. The script discovers the website key without printing or saving it, checks bounded searches/lookups and compares internal/product-number stock responses. It does not create any Vinkoll records.
 
-The helper can be reproduced with the standalone [Compose example](../../compose.systembolaget.example.yaml): `docker compose -f compose.systembolaget.example.yaml --profile systembolaget-test up -d`. Its port is localhost-only (8004 by default). Stop it with the same file/profile and `down`. The production application has no dependency on this diagnostic service; the planned stock adapter calls the upstream directly.
+The helper can be reproduced with the standalone [Compose example](../../compose.systembolaget.example.yaml): `docker compose -f compose.systembolaget.example.yaml --profile systembolaget-test up -d`. Its port is localhost-only (8004 by default). Stop it with the same file/profile and `down`. The production application has no dependency on this diagnostic service; Vinkoll calls the upstream directly.
 
 Synthetic response contracts live in `tests/fixtures/systembolaget/`. Run `uv run pytest tests/test_provider_probe.py -q` for the offline checks. The tests never contact Systembolaget or Susbolaget.
 

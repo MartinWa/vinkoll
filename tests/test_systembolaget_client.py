@@ -125,13 +125,13 @@ def test_a_repeated_search_is_cached_until_its_ttl_expires(monkeypatch):
     assert len(calls) == 2
 
 
-def test_detail_is_cached_and_a_404_is_unknown(monkeypatch):
+def test_product_needs_an_exact_number_and_is_cached(monkeypatch):
     calls = install(
         monkeypatch,
         lambda request: (
-            (404, b"")
-            if request.full_url.endswith("/777000000000")
-            else (200, load("product_detail.json"))
+            (200, load("search_page1.json"))
+            if "textQuery=9900101" in request.full_url
+            else (200, load("search_empty.json"))
         ),
     )
     detail = client.product("9900101")
@@ -142,14 +142,19 @@ def test_detail_is_cached_and_a_404_is_unknown(monkeypatch):
     )
     assert client.product("9900101") is detail
     assert len(calls) == 1
+    # A numeric query that only matches partially is not an identity.
+    assert client.product("99001") is None
     assert client.product("777000000000") is None
     with pytest.raises(ValueError):
         client.product("not-a-number")
 
 
-def test_a_search_row_without_images_has_no_image_url(monkeypatch):
+def test_image_urls_use_the_sized_variant_and_are_optional(monkeypatch):
     install(monkeypatch, search_handler)
-    assert [item.image_url for item in client.search("99001").products] == ["", ""]
+    assert [item.image_url for item in client.search("99001").products] == [
+        "https://product-cdn.systembolaget.se/productimages/900001/900001_800.jpg",
+        "",
+    ]
 
 
 def test_product_image_downloads_only_from_the_provider_host(monkeypatch):
@@ -187,11 +192,28 @@ def test_a_missing_image_is_an_outage_not_an_empty_image(monkeypatch):
     assert error.value.reason == "unavailable"
 
 
-def test_an_unknown_article_is_asked_again_instead_of_remembered(monkeypatch):
-    calls = install(monkeypatch, lambda request: (404, b""))
+def test_lookup_follows_a_second_page_and_survives_a_repeating_one(monkeypatch):
+    install(
+        monkeypatch,
+        lambda request: (
+            200,
+            load("search_page2.json" if "page=2" in request.full_url else "search_page1.json"),
+        ),
+    )
+    assert client.product("9900301").article_number == "9900301"
+    # An upstream nextPage that never advances must end the lookup, not spin on it.
+    install(
+        monkeypatch,
+        lambda request: (200, b'{"metadata": {"nextPage": 1}, "products": []}'),
+    )
     assert client.product("777000000000") is None
+
+
+def test_an_unknown_article_is_not_remembered_as_a_product(monkeypatch):
+    install(monkeypatch, lambda request: (200, load("search_empty.json")))
     assert client.product("777000000000") is None
-    assert len(calls) == 2
+    assert ("product", "777000000000") not in client._cache
+    assert ("search", "777000000000", 1, "") not in client._cache
 
 
 def test_discovery_reads_chunks_and_keeps_the_key_out_of_urls(monkeypatch):
