@@ -1,4 +1,9 @@
-# Vinkoll
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/wordmark-on-dark.png">
+    <img src="docs/images/wordmark-on-light.png" alt="Vinkoll" width="260">
+  </picture>
+</p>
 
 [![CI](https://github.com/MartinWa/vinkoll/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/MartinWa/vinkoll/actions/workflows/ci.yml)
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/MartinWa/vinkoll/badge)](https://securityscorecards.dev/viewer/?uri=github.com/MartinWa/vinkoll)
