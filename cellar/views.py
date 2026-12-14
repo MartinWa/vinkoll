@@ -4,7 +4,7 @@ from django.contrib import messages
 from django.core.exceptions import ObjectDoesNotExist, ValidationError
 from django.db import IntegrityError, OperationalError, transaction
 from django.db.models import Count, Prefetch, Q
-from django.http import FileResponse, Http404, HttpResponseBadRequest
+from django.http import FileResponse, Http404, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -309,6 +309,17 @@ def wine_import(request):
             else "",
         },
     )
+
+
+@require_http_methods(["GET"])
+def wine_import_image(request, article):
+    if not article.isascii() or not article.isdecimal() or len(article) > 20:
+        raise Http404
+    thumbnail = systembolaget.product_thumbnail(article)
+    if thumbnail is None:
+        raise Http404
+    body, content_type = thumbnail
+    return HttpResponse(body, content_type=content_type)
 
 
 @require_http_methods(["GET", "POST"])

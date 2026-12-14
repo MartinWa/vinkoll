@@ -302,3 +302,17 @@ def test_a_storage_failure_on_the_image_never_fails_the_save(signed_in, monkeypa
     assert response.status_code == 302
     assert Wine.objects.filter(article_number="9900101").exists()
     assert not WineImage.objects.exists()
+
+
+def test_import_preview_thumbnail_serves_cached_image_and_rejects_unknown(signed_in, monkeypatch):
+    from django.test import Client
+
+    assert Client().get("/wines/import/image/9900101/").status_code == 302
+    assert signed_in.get("/wines/import/image/not-digits/").status_code == 404
+    monkeypatch.setattr(provider, "product_thumbnail", lambda article: (b"png-bytes", "image/png"))
+    ok = signed_in.get("/wines/import/image/9900101/")
+    assert ok.status_code == 200
+    assert ok["Content-Type"] == "image/png"
+    assert ok.content == b"png-bytes"
+    monkeypatch.setattr(provider, "product_thumbnail", lambda article: None)
+    assert signed_in.get("/wines/import/image/9900101/").status_code == 404

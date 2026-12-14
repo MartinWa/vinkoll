@@ -259,3 +259,16 @@ def test_store_search_parses_and_caches_results(monkeypatch):
     assert first == second == (client.Store(site_id="0102", name="Falt", city="Stockholm"),)
     assert sum("/sitesearch/site" in req.full_url for req in calls) == 1
     assert client.search_stores("   ") == ()
+
+
+def test_product_thumbnail_fetches_small_variant_and_caches(monkeypatch):
+    client._image_urls.clear()
+    client._image_urls["9900101"] = "https://product-cdn.systembolaget.se/productimages/1/1_800.jpg"
+    calls = install(monkeypatch, lambda request: (200, b"thumb-png"))
+    first = client.product_thumbnail("9900101")
+    second = client.product_thumbnail("9900101")
+    assert first == second == (b"thumb-png", "image/png")
+    assert [req.full_url for req in calls] == [
+        "https://product-cdn.systembolaget.se/productimages/1/1_200.png"
+    ]
+    assert client.product_thumbnail("unknown") is None

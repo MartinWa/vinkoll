@@ -24,11 +24,13 @@ MAX_BYTES = 4 * 1024 * 1024
 # The image host answers the bare address from a product's ``images`` list with 404, so the
 # size and file type must be part of the address.
 IMAGE_VARIANT = "_800.jpg"
+IMAGE_THUMB_VARIANT = "_200.png"
 IMAGE_HOST = "product-cdn.systembolaget.se"
 PAGE_SIZE = 10
 WINE_CATEGORY = "Vin"
 SEARCH_TTL = 600
 STORE_SEARCH_TTL = 300
+THUMBNAIL_TTL = 1800
 DETAIL_TTL = 14400
 CREDENTIAL_TTL = 3600
 DISCOVERY_CHUNKS = 40
@@ -43,6 +45,7 @@ _PRODUCT_LINK = re.compile(
 )
 
 _cache: dict[tuple, tuple[object, float]] = {}
+_image_urls: dict[str, str] = {}
 _credential: dict[str, object] = {"key": None, "expires": 0.0, "retry_after": 0.0}
 
 
@@ -253,9 +256,15 @@ def _query_text(value):
 
 
 def _product(row):
+    article_number = _text(row.get("productNumber"))
+    image_url = _image_url(row)
+    if article_number and image_url:
+        if len(_image_urls) >= CACHE_LIMIT * 4:
+            _image_urls.clear()
+        _image_urls[article_number] = image_url
     return Product(
         product_id=_text(row.get("productId")),
-        article_number=_text(row.get("productNumber")),
+        article_number=article_number,
         short_number=_text(row.get("productNumberShort")),
         name=" ".join(
             part
@@ -269,7 +278,7 @@ def _product(row):
         vintage=_number(row.get("vintage")),
         grapes=tuple(_text(grape) for grape in row.get("grapes") or ()),
         price=_decimal(row.get("price")),
-        image_url=_image_url(row),
+        image_url=image_url,
     )
 
 
@@ -291,6 +300,32 @@ def product_image(url):
     if status != 200 or not body:
         raise ProviderError("unavailable")
     return body
+
+
+def product_thumbnail(article_number):
+    """Cached small preview thumbnail for an article seen in search results."""
+    url = _image_urls.get(_text(article_number), "")
+    if not url:
+        return None
+    if url.endswith(IMAGE_VARIANT):
+        thumb_url = url.removesuffix(IMAGE_VARIANT) + IMAGE_THUMB_VARIANT
+        content_type = "image/png"
+    else:
+        thumb_url = url
+        content_type = "image/jpeg"
+    parts = urllib.parse.urlsplit(thumb_url)
+    if parts.scheme != "https" or parts.netloc != IMAGE_HOST:
+        return None
+    body = _cached(("thumb", thumb_url), THUMBNAIL_TTL, lambda: _fetch_thumbnail(thumb_url))
+    return (body, content_type) if body else None
+
+
+def _fetch_thumbnail(url):
+    try:
+        status, body = request(url)
+    except ProviderError:
+        return None
+    return body if status == 200 and body else None
 
 
 def _text(value):
