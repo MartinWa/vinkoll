@@ -9,7 +9,7 @@ from tools import check_no_private_data as hygiene
     "path",
     [
         ".env.example",  # the documented template
-        "tests/fixtures/systembolaget/product_detail.json",  # reviewed synthetic fixtures
+        "tests/fixtures/systembolaget/search_page1.json",  # reviewed synthetic fixtures
         "vinkoll/settings/base.py",
         "docs/deployment.md",
     ],
