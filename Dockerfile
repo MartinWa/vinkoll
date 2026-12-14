@@ -1,6 +1,11 @@
 # syntax=docker/dockerfile:1
 FROM ghcr.io/astral-sh/uv:0.13.15@sha256:9e1afff0fa28872489c48436636abdb8b81f1a7cb4ad2052e73cb28b834f0027 AS uv-bin
-FROM python:3.14.11-slim-bookworm@sha256:b295aff0442bf828c71e01c8e6f4eab2076635fd84acc31099132efda6baffb7 AS base
+FROM python:3.14.11-slim-bookworm@sha256:b295aff0442bf828c71e01c8e6f4eab2076635fd84acc31099132efda6baffb7 AS os-base
+# Pull current Debian fixes: the pinned digest lags the point release its tag names.
+RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
+
+FROM os-base AS base
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 
 # Bookworm's stock SQLite predates the WAL-reset fix. Build the verified fixed library.
@@ -31,6 +36,10 @@ COPY tools/check_runtime.py /app/tools/check_runtime.py
 RUN python /app/tools/check_runtime.py
 
 FROM runtime AS development
+# git lets tools/check_no_private_data.py read the bind-mounted checkout's index.
+RUN apt-get update && apt-get install -y --no-install-recommends git \
+    && git config --system --add safe.directory /app \
+    && rm -rf /var/lib/apt/lists/*
 COPY --from=uv-bin /uv /bin/uv
 COPY pyproject.toml uv.lock ./
 RUN uv export --locked --only-group dev --no-emit-project -o /tmp/dev-requirements.txt \
@@ -43,7 +52,12 @@ ENTRYPOINT ["python", "-m", "tools.dev_entrypoint"]
 CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]
 
 FROM runtime AS production
+ARG VINKOLL_VERSION=development
 ENV DJANGO_SETTINGS_MODULE=vinkoll.settings.production
+LABEL org.opencontainers.image.licenses="PolyForm-Noncommercial-1.0.0" \
+    org.opencontainers.image.version="$VINKOLL_VERSION"
+# The shipped image serves requests only; pip is extra attack surface and dev tooling.
+RUN python -m pip uninstall --yes pip
 COPY manage.py /app/manage.py
 COPY vinkoll /app/vinkoll
 COPY cellar /app/cellar
@@ -52,7 +66,8 @@ COPY integrations /app/integrations
 COPY templates /app/templates
 COPY static /app/static
 COPY locale /app/locale
-COPY tools/__init__.py /app/tools/__init__.py
+COPY LICENSE NOTICE /app/
+COPY tools/__init__.py tools/check_production.py tools/healthcheck.py /app/tools/
 RUN VINKOLL_SECRET_KEY=synthetic-build-only-key-never-use-for-runtime-00000000000000000000 \
     VINKOLL_ALLOWED_HOSTS=build.invalid VINKOLL_CSRF_TRUSTED_ORIGINS=https://build.invalid \
     python manage.py collectstatic --noinput

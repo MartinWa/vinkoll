@@ -39,8 +39,17 @@ Run lint, formatting, migration and test checks in the container:
 ```sh
 docker compose -f compose.development.yaml exec -T vinkoll python -m ruff check .
 docker compose -f compose.development.yaml exec -T vinkoll python -m ruff format --check .
+docker compose -f compose.development.yaml exec -T vinkoll python manage.py check --database default
 docker compose -f compose.development.yaml exec -T vinkoll python manage.py makemigrations --check --dry-run
+docker compose -f compose.development.yaml exec -T vinkoll python tools/compile_translations.py --check
 docker compose -f compose.development.yaml exec -T vinkoll python -m pytest
+```
+
+The repository hygiene scan reads the git index, so it runs against the checkout
+through the development service:
+
+```sh
+docker compose -f compose.development.yaml run --rm vinkoll python tools/check_no_private_data.py
 ```
 
 Leave `DJANGO_SETTINGS_MODULE` unset so pytest uses `vinkoll.settings.test`,
@@ -93,11 +102,18 @@ NAS/Caddy verification remain release checks.
 
 Application strings use English gettext messages and a Swedish `.po`/`.mo`
 catalogue. Swedish is the interface language regardless of browser preferences.
-Recompile the catalogue after editing translations:
+GNU gettext is not installed, so `tools/compile_translations.py` does both jobs:
+it rejects an untranslated entry or a placeholder that does not match its source,
+and writes the binary catalogue Django reads. Recompile after editing
+translations:
 
 ```sh
-uv run --with polib==1.2.0 python -c "import polib; polib.pofile('locale/sv/LC_MESSAGES/django.po', encoding='utf-8').save_as_mofile('locale/sv/LC_MESSAGES/django.mo')"
+docker compose -f compose.development.yaml exec -T vinkoll python tools/compile_translations.py
 ```
+
+CI runs the same tool with `--check`, which reports problems and writes nothing. It
+also fails when a `.mo` file does not match its `.po`, so an edited catalogue that
+was never recompiled cannot ship stale strings.
 
 ## CI and dependency updates
 
@@ -107,15 +123,38 @@ changes on pull requests (dependency review) and locked Python dependencies for
 known vulnerabilities (pip-audit across all locked dependencies including dev).
 See [.github/workflows/ci.yml](../.github/workflows/ci.yml) for the current job
 set: **Checks (Linux)** builds the development image and runs lint, formatting,
-migration and test checks; **Container (Linux)** validates workflow syntax,
-audits locked dependencies, builds the production image and runs the HTTP and
-persistence smoke test.
+Django and migration checks, the hygiene scan, the translation check, the tests
+and a clean startup with its healthcheck; **Container (Linux)** validates
+workflow syntax, audits locked dependencies, builds the production image, verifies
+non-root startup with automatic migrations and hardened serving, audits the image
+for fixable HIGH and CRITICAL vulnerabilities and runs the HTTP and persistence
+smoke test.
 
 Dependabot opens weekly update pull requests for Python (`uv`), GitHub Actions
 and Docker base images, with a cooldown for non-security updates and automatic
 merge for Dependabot-committed patch updates that pass the required checks.
 Steer dependency changes through `uv` and keep `uv.lock` consistent; stay on
 Django 5.2 LTS.
+
+## Releases
+
+A release is a stable numeric `X.Y.Z` Git tag on a `main` commit whose CI push run
+passed. Tag it with `tools/tag_release.ps1`, or push the tag yourself; the
+[release workflow](../.github/workflows/release.yml) waits up to fifteen minutes
+for CI on that commit instead of failing when the tag lands first.
+
+The workflow builds `linux/amd64` and `linux/arm64` separately by digest, runs the
+production probe on each platform, audits each one and writes one SPDX SBOM per
+platform. Only the checked digests are joined into the published image index, which
+carries the provenance attestation; each platform manifest carries its own SBOM
+attestation. An existing version tag is never overwritten, and `latest` advances
+only for the current stable release and points at the attested index.
+
+`tools/publish_release.py` creates the GitHub Release and refuses a tag that is not
+new, not `X.Y.Z`, not on a tested `main` commit, or already published as a
+prerelease. `tools/check_release_image.sh` is what a release run uses per platform:
+it needs `IMAGE` (by digest), `VERSION`, `REVISION`, `SBOM` and `PLATFORM`, and
+`TIMEOUT_SCALE` raises the startup budget on emulated hardware.
 
 ## Live integration diagnostics
 
