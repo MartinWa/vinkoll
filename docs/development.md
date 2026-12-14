@@ -111,7 +111,9 @@ translations:
 docker compose -f compose.development.yaml exec -T vinkoll python tools/compile_translations.py
 ```
 
-CI runs the same tool with `--check`, which reports problems and writes nothing.
+CI runs the same tool with `--check`, which reports problems and writes nothing. It
+also fails when a `.mo` file does not match its `.po`, so an edited catalogue that
+was never recompiled cannot ship stale strings.
 
 ## CI and dependency updates
 

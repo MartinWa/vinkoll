@@ -71,9 +71,11 @@ MAX_LOCAL_PART = 64
 MAX_DOMAIN = 255
 ASSIGNED_SECRET_LABEL = "assigned secret"
 # A value that names itself a placeholder is not a secret: the development and test
-# settings carry such keys on purpose, and the ``hygiene: allow`` marker cannot be added to
-# a line this guard does not own. ``vinkoll.settings.production`` keeps the same list,
-# so a key the settings refuse is a key this guard excuses; a test holds the two together.
+# settings carry such keys on purpose, the image build passes one to collectstatic, and
+# the ``hygiene: allow`` marker cannot be added to a line this guard does not own. This
+# list is the guard's own: ``vinkoll.settings.production`` refuses a key shorter than 50
+# characters or one starting with ``development``, so a placeholder that reaches runtime
+# is caught there, not here.
 PLACEHOLDER_MARKERS = (
     "changeme",
     "development-only",

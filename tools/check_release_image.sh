@@ -12,6 +12,11 @@ if [ "$revision" != "$REVISION" ]; then
   echo "$IMAGE carries revision ${revision:-none}, not the release commit $REVISION." >&2
   exit 1
 fi
+version=$(docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.version" }}' "$IMAGE")
+if [ "$version" != "$VERSION" ]; then
+  echo "$IMAGE carries version ${version:-none}, not the release version $VERSION." >&2
+  exit 1
+fi
 docker run --rm --network none --read-only --cap-drop ALL \
   --security-opt no-new-privileges:true --tmpfs /tmp \
   --env VINKOLL_SECRET_KEY=synthetic-release-check-key-never-for-runtime-00000000 \

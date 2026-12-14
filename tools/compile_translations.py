@@ -189,10 +189,17 @@ def catalogue_problems(source: Path) -> list[str]:
     return problems
 
 
+def _header_text(header: dict[str, str]) -> str:
+    """The header as the .mo stores it, keeping the parsed fields and the charset."""
+    fields = {name: value for name, value in header.items() if value}
+    fields.setdefault("Content-Type", "text/plain; charset=utf-8")
+    return "".join(f"{name}: {value}\n" for name, value in fields.items())
+
+
 def _catalogue_pairs(source: Path) -> dict[str, str]:
     """The mapping Django loads: the msgid (or its plural form) to one string."""
-    entries, _ = parse(source)
-    pairs = {"": "Content-Type: text/plain; charset=utf-8\n"}
+    entries, header = parse(source)
+    pairs = {"": _header_text(header)}
     for entry in entries:
         if entry.obsolete or not entry.msgid:
             continue
@@ -207,7 +214,7 @@ def _catalogue_pairs(source: Path) -> dict[str, str]:
     return pairs
 
 
-def write_mo(pairs: dict[str, str], destination: Path) -> None:
+def _mo_bytes(pairs: dict[str, str]) -> bytes:
     """The .mo layout: sorted keys, one offset table for keys and one for values."""
     keys = sorted(pairs)
     values = [pairs[key] for key in keys]
@@ -229,15 +236,30 @@ def write_mo(pairs: dict[str, str], destination: Path) -> None:
         value_entries += struct.pack("<ii", len(encoded), offset + len(key_blob) + len(value_blob))
         value_blob += encoded + b"\x00"
 
-    data = (
+    return (
         struct.pack("<Iiiiiii", MO_MAGIC, 0, count, key_table, value_table, 0, 0)
         + bytes(key_entries)
         + bytes(value_entries)
         + bytes(key_blob)
         + bytes(value_blob)
     )
+
+
+def write_mo(pairs: dict[str, str], destination: Path) -> None:
     destination.parent.mkdir(parents=True, exist_ok=True)
-    destination.write_bytes(data)
+    destination.write_bytes(_mo_bytes(pairs))
+
+
+def stale_catalogues() -> list[Path]:
+    """The compiled files that are missing or no longer match their catalogue."""
+    stale = []
+    for source in catalogue_paths():
+        destination = source.with_suffix(".mo")
+        if not destination.exists() or destination.read_bytes() != _mo_bytes(
+            _catalogue_pairs(source)
+        ):
+            stale.append(destination)
+    return stale
 
 
 def compile_catalogs(output: Path | None = None) -> list[Path]:
@@ -259,7 +281,9 @@ def compile_catalogs(output: Path | None = None) -> list[Path]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--check", action="store_true", help="report incomplete entries and write nothing"
+        "--check",
+        action="store_true",
+        help="report incomplete entries or a stale .mo and write nothing",
     )
     parser.add_argument(
         "--output",
@@ -278,6 +302,16 @@ def main(argv: list[str] | None = None) -> int:
         if problems:
             for problem in problems:
                 print(problem, file=sys.stderr)
+            return 1
+        stale = stale_catalogues()
+        if stale:
+            for path in stale:
+                label = path.relative_to(ROOT) if path.is_relative_to(ROOT) else path
+                print(
+                    f"{label} does not match its catalogue; "
+                    "run python tools/compile_translations.py.",
+                    file=sys.stderr,
+                )
             return 1
         print("Translation catalogue is complete.")
         return 0

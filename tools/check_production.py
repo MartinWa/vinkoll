@@ -27,10 +27,12 @@ def probe(path):
         connection.close()
 
 
-def wait_until_healthy():
+def wait_until_healthy(child):
     # arm64 is emulated during a release build, so the startup budget scales there.
     attempts = int(120 * float(os.environ.get("TIMEOUT_SCALE", "1")))
     for _ in range(attempts):
+        if child.poll() is not None:
+            raise AssertionError(f"The production server exited with status {child.returncode}.")
         try:
             return probe("/healthz/")[0]
         except OSError:
@@ -77,7 +79,7 @@ def verify_serving(data_directory):
         },
     )
     try:
-        assert wait_until_healthy() == 200
+        assert wait_until_healthy(child) == 200
         status, body = probe("/healthz/")
         assert json.loads(body)["status"] == "ok", body
         root, _ = probe("/")
