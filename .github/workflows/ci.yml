@@ -21,7 +21,7 @@ concurrency:
 
 env:
   # Keep aligned with the uv-bin digest in the Dockerfile.
-  UV_VERSION: "0.13.9"
+  UV_VERSION: "0.13.15"
   DOCKER_BUILD_RECORD_UPLOAD: "false"
 
 jobs:
@@ -51,7 +51,7 @@ jobs:
           load: true
           push: false
           provenance: false
-          tags: vinkoll:ci-dev
+          tags: vinkoll:development
           no-cache: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
           cache-from: type=gha,scope=ci-development
           cache-to: type=gha,scope=ci-development,mode=max
@@ -60,18 +60,55 @@ jobs:
         run: |
           docker run --rm --network none --read-only --cap-drop ALL \
             --security-opt no-new-privileges:true --tmpfs /data:uid=1000,gid=1000 --tmpfs /tmp \
-            vinkoll:ci-dev python -m ruff check .
+            vinkoll:development python -m ruff check .
           docker run --rm --network none --read-only --cap-drop ALL \
             --security-opt no-new-privileges:true --tmpfs /data:uid=1000,gid=1000 --tmpfs /tmp \
-            vinkoll:ci-dev python -m ruff format --check .
-      - name: Check migrations and run database tests
+            vinkoll:development python -m ruff format --check .
+      - name: Check the Django configuration and migration drift
         run: |
           docker run --rm --network none --read-only --cap-drop ALL \
             --security-opt no-new-privileges:true --tmpfs /data:uid=1000,gid=1000 --tmpfs /tmp \
-            vinkoll:ci-dev python manage.py makemigrations --check --dry-run
+            vinkoll:development python manage.py check --database default
           docker run --rm --network none --read-only --cap-drop ALL \
             --security-opt no-new-privileges:true --tmpfs /data:uid=1000,gid=1000 --tmpfs /tmp \
-            vinkoll:ci-dev python -m pytest
+            vinkoll:development python manage.py makemigrations --check --dry-run
+      - name: Check repository hygiene
+        # Reads the git index, so it runs against the bind-mounted checkout instead of the image.
+        run: |
+          docker compose -f compose.development.yaml run --rm vinkoll \
+            python tools/check_no_private_data.py
+      - name: Check the translation catalogue
+        run: |
+          docker run --rm --network none --read-only --cap-drop ALL \
+            --security-opt no-new-privileges:true --tmpfs /data:uid=1000,gid=1000 --tmpfs /tmp \
+            vinkoll:development python tools/compile_translations.py --check
+      - name: Run application tests
+        run: |
+          docker run --rm --network none --read-only --cap-drop ALL \
+            --security-opt no-new-privileges:true --tmpfs /data:uid=1000,gid=1000 --tmpfs /tmp \
+            vinkoll:development python -m pytest
+      - name: Check the clean development startup path
+        run: |
+          docker compose -f compose.development.yaml up -d --no-build vinkoll
+          attempts=60
+          until docker compose -f compose.development.yaml exec -T vinkoll \
+            python tools/healthcheck.py; do
+            attempts=$((attempts - 1))
+            test "$attempts" -gt 0
+            sleep 1
+          done
+          docker compose -f compose.development.yaml exec -T vinkoll \
+            python manage.py migrate --check
+      - name: Stop development containers
+        if: always()
+        run: docker compose -f compose.development.yaml down
+      - name: Validate the production Compose configuration
+        run: |
+          cp .env.example .env
+          trap 'rm -f .env' EXIT
+          APP_DATA_PATH="$RUNNER_TEMP/data" PROXY_NETWORK=proxy docker compose config -q
+          docker compose -f compose.development.yaml config -q
+          docker compose -f compose.systembolaget.example.yaml --profile systembolaget-test config -q
 
   container:
     name: Container (Linux)
@@ -117,6 +154,24 @@ jobs:
           cache-from: type=gha,scope=ci-production
           cache-to: type=gha,scope=ci-production,mode=max
           github-token: ""
+      - name: Verify non-root startup, automatic migrations and HTTP serving
+        run: |
+          docker run --rm --network none --read-only --cap-drop ALL \
+            --security-opt no-new-privileges:true --tmpfs /tmp \
+            --env VINKOLL_SECRET_KEY="$(python3 -c 'import secrets; print(secrets.token_urlsafe(64))')" \
+            --env VINKOLL_ALLOWED_HOSTS=127.0.0.1 \
+            --env VINKOLL_CSRF_TRUSTED_ORIGINS=https://127.0.0.1 \
+            vinkoll:ci python -m tools.check_production
+      - name: Check the production settings
+        run: |
+          docker run --rm --network none --read-only --cap-drop ALL \
+            --security-opt no-new-privileges:true --tmpfs /tmp --tmpfs /data:uid=1000,gid=1000 \
+            --env VINKOLL_SECRET_KEY="$(python3 -c 'import secrets; print(secrets.token_urlsafe(64))')" \
+            --env VINKOLL_ALLOWED_HOSTS=127.0.0.1 \
+            --env VINKOLL_CSRF_TRUSTED_ORIGINS=https://127.0.0.1 \
+            vinkoll:ci python manage.py check --deploy --database default
+      - name: Audit the production image
+        run: bash tools/audit_image.sh vinkoll:ci
       - name: Run the production HTTP and persistence smoke test
         # tools/ files use the Python 3.14 PEP 758 except syntax that the
         # formatter enforces; the runner's default Python is older. uv-managed
