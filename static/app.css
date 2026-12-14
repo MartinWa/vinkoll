@@ -442,6 +442,28 @@ p { margin: 8px 0; }
 .card-actions form { flex: 1; display: flex; }
 .card-actions form button { width: 100%; }
 
+.floating-add {
+  position: fixed;
+  right: max(20px, calc((100vw - 1180px) / 2));
+  bottom: 24px;
+  z-index: 25;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: var(--wine);
+  color: #fff;
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 600;
+  box-shadow: 0 6px 20px rgba(75, 29, 56, 0.28);
+  transition: filter 0.15s ease, transform 0.15s ease;
+}
+.floating-add:hover { filter: brightness(0.93); transform: translateY(-1px); }
+.floating-add span { font-size: 20px; line-height: 1; }
+
 /* Quick Review Dialog */
 .review-dialog {
   width: min(440px, calc(100vw - 24px));
@@ -1153,4 +1175,5 @@ textarea { resize: vertical; min-height: 82px; }
   .list-toolbar { position: relative; }
   .filter-popover { position: static; }
   .filter-menu { left: 0; right: 0; min-width: 0; }
+  .floating-add { right: 14px; bottom: 18px; }
 }

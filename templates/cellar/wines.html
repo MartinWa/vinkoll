@@ -20,7 +20,6 @@
         <a href="{{ archived_url }}" class="filter-option {% if archived %}is-active{% endif %}">{% translate 'Archived' %}</a>
       </div>
     </details>
-    <a class="button primary-add" href="{% url 'wine_create' %}{{ context_suffix }}"><span aria-hidden="true">+</span> {% translate 'Add wine' %}</a>
   </div>
 </div>
 
@@ -51,5 +50,6 @@
     {% endfor %}
   </div>
 </div>
+<a class="floating-add" href="{% url 'wine_create' %}{{ context_suffix }}"><span aria-hidden="true">+</span> {% translate 'Add wine' %}</a>
 {% include 'cellar/quick_review_dialog.html' with return_to='wines' %}
 {% endblock %}

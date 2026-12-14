@@ -26,9 +26,6 @@
     {% endif %}
     <noscript><button type="submit" class="secondary">{% translate 'Search' %}</button></noscript>
   </form>
-  <div class="toolbar-actions">
-    <a class="button primary-add" href="{% url 'bottle_add' %}{{ context_suffix }}"><span aria-hidden="true">+</span> {% translate 'Add bottles' %}</a>
-  </div>
 </div>
 
 <div id="cellar-results">
@@ -59,5 +56,6 @@
     {% endfor %}
   </div>
 </div>
+<a class="floating-add" href="{% url 'bottle_add' %}{{ context_suffix }}"><span aria-hidden="true">+</span> {% translate 'Add bottles' %}</a>
 {% include 'cellar/quick_review_dialog.html' with return_to='cellar' %}
 {% endblock %}
