@@ -1,4 +1,4 @@
-{% load i18n %}
+{% load i18n l10n %}
 <div class="wine-art" aria-hidden="true">
   {% if wine.image_id %}<img src="{% url 'wine_image' wine.image_id 'thumbnail' %}" alt="" loading="lazy" data-wine-photo>{% endif %}
   <span class="bottle-shape" {% if wine.image_id %}hidden{% endif %}><span class="bottle-label">V</span></span>
@@ -8,8 +8,8 @@
   <h2><a href="{% url 'wine_detail' wine.pk %}{{ context_suffix }}">{{ wine.name }}</a></h2>
   <p class="card-sub">{{ wine.producer|default:'—' }} · {{ wine.volume_ml }} ml{% if wine.retail_price != None %} · {{ wine.retail_price }} kr{% endif %}</p>
   <div class="card-rating-row">
-    <a href="{% url 'review_add' wine.pk %}{{ context_suffix }}" class="rating-trigger" data-star-review data-wine-name="{{ wine.name }}" data-review-url="{% url 'review_add' wine.pk %}{{ context_suffix }}" data-token="{{ wine.review_token }}" data-current-score="{{ wine.latest_score|default:'' }}">
-      <span class="stars-display" style="--rating: {{ wine.latest_score|default:0 }};" aria-hidden="true">★★★★★</span>
+    <a href="{% url 'review_add' wine.pk %}{{ context_suffix }}" class="rating-trigger" data-star-review data-wine-name="{{ wine.name }}" data-review-url="{% url 'review_add' wine.pk %}{{ context_suffix }}" data-token="{{ wine.review_token }}" data-current-score="{% if wine.latest_score != None %}{{ wine.latest_score|unlocalize }}{% endif %}" aria-label="{% if wine.latest_score != None %}{% blocktranslate with name=wine.name score=wine.latest_score|floatformat:'-1' %}Review {{ name }}, rated {{ score }} out of 5{% endblocktranslate %}{% else %}{% blocktranslate with name=wine.name %}Review {{ name }}{% endblocktranslate %}{% endif %}">
+      <span class="stars-display" aria-hidden="true">{% for n in '12345' %}<span class="star{% if wine.latest_score != None and forloop.counter <= wine.latest_score %} is-full{% endif %}">★</span>{% endfor %}</span>
       <span class="rating-text">{% if wine.latest_score != None %}{{ wine.latest_score|floatformat:'-1' }}/5{% else %}{% translate 'Rate' %}{% endif %}</span>
     </a>
     {% if wine.product_url %}<a class="retailer-link" href="{{ wine.product_url }}" target="_blank" rel="noopener noreferrer">Systembolaget ↗</a>{% endif %}

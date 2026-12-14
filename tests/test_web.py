@@ -513,7 +513,7 @@ def test_quick_review_from_detail_and_wines_return_to_origin(client, actor, wine
         {
             "token": str(uuid4()),
             "date": "2026-12-14",
-            "score": "4.0",
+            "score": "3.5",
             "notes": "",
             "return_to": "wines",
         },
@@ -521,6 +521,29 @@ def test_quick_review_from_detail_and_wines_return_to_origin(client, actor, wine
     assert from_wines.status_code == 302
     assert from_wines.url == "/wines/?q=Example"
     assert wine.reviews.count() == 2
+    wines_html = client.get("/wines/").content.decode()
+    assert 'data-current-score="3.5"' in wines_html
+    assert 'style="--rating:' not in wines_html
+    assert wines_html.count('class="star is-full"') == 3
+
+
+def test_noop_bottle_edit_still_shows_snapshot_in_timeline(client, actor, stocked, wine):
+    bottle = wine.bottles.first()
+    edit_bottle(
+        token=uuid4(),
+        actor=actor,
+        bottle_id=bottle.pk,
+        version=bottle.version,
+        location_id=bottle.location_id,
+        vintage_kind=bottle.vintage_kind,
+        vintage_year=bottle.vintage_year,
+        purchase_price=bottle.purchase_price,
+    )
+    client.force_login(actor)
+    response = client.get("/timeline/?action=correct")
+    entry = response.context["entries"][0]
+    assert entry["diffs"] == []
+    assert entry["snapshot"] != ""
 
 
 def test_add_bottle_from_wines_preselects_wine_and_returns_to_wines(client, actor, wine):

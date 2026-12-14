@@ -411,19 +411,13 @@ p { margin: 8px 0; }
 }
 .rating-trigger:hover { background: var(--paper); }
 .stars-display {
-  display: inline-block;
+  display: inline-flex;
+  gap: 1px;
   font-size: 16px;
   line-height: 1;
-  letter-spacing: 1px;
-  background: linear-gradient(
-    90deg,
-    var(--star-fill) calc(var(--rating, 0) * 20%),
-    var(--star-empty) calc(var(--rating, 0) * 20%)
-  );
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
 }
+.stars-display .star { color: var(--star-empty); }
+.stars-display .star.is-full { color: var(--star-fill); }
 .rating-text { font-size: 12px; color: var(--muted); font-weight: 500; }
 .retailer-link { font-size: 12px; text-decoration: none; color: var(--muted); font-weight: 600; white-space: nowrap; }
 .retailer-link:hover { color: var(--wine); text-decoration: underline; }

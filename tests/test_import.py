@@ -313,6 +313,7 @@ def test_import_preview_thumbnail_serves_cached_image_and_rejects_unknown(signed
     ok = signed_in.get("/wines/import/image/9900101/")
     assert ok.status_code == 200
     assert ok["Content-Type"] == "image/png"
+    assert ok["Cache-Control"] == "private, max-age=1800"
     assert ok.content == b"png-bytes"
     monkeypatch.setattr(provider, "product_thumbnail", lambda article: None)
     assert signed_in.get("/wines/import/image/9900101/").status_code == 404

@@ -331,7 +331,9 @@ def wine_import_image(request, article):
     if thumbnail is None:
         raise Http404
     body, content_type = thumbnail
-    return HttpResponse(body, content_type=content_type)
+    response = HttpResponse(body, content_type=content_type)
+    response["Cache-Control"] = "private, max-age=1800"
+    return response
 
 
 @require_http_methods(["GET", "POST"])
@@ -604,7 +606,14 @@ def _timeline_entry(operation):
             curr_loc = _location_text(last.current)
             if prev_loc != curr_loc:
                 diffs = [(_("Location"), prev_loc, curr_loc)]
-        if not diffs and first.reason in {"consume", "gift", "loss", "adjustment"}:
+        if not diffs and first.reason in {
+            "consume",
+            "gift",
+            "loss",
+            "adjustment",
+            "move",
+            "correct",
+        }:
             snapshot = " · ".join(
                 [
                     _vintage_text(last.current),

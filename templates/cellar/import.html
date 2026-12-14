@@ -52,10 +52,12 @@
       </div>
     </article>
     {% empty %}
+    {% if not next_url %}
     <section class="empty-state">
       <p>{% translate 'No wines found. Check the spelling or enter the wine manually.' %}</p>
       <a class="button secondary" href="{{ manual_url }}">{% translate 'Enter the wine manually' %}</a>
     </section>
+    {% endif %}
     {% endfor %}
   </div>
   {% if previous_url or next_url %}

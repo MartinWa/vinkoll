@@ -766,3 +766,9 @@ msgstr "Systembolaget skickade ett svar som Vinkoll inte kunde läsa. Ange butik
 
 msgid "All types"
 msgstr "Alla typer"
+
+msgid "Review %(name)s, rated %(score)s out of 5"
+msgstr "Recensera %(name)s, betyg %(score)s av 5"
+
+msgid "Review %(name)s"
+msgstr "Recensera %(name)s"

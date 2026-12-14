@@ -5,8 +5,14 @@ const readDraft = key => {
 };
 const initialized = new WeakSet();
 
+function normalizeScore(value) {
+  if (value === '' || value == null) return '';
+  const num = Number(String(value).replace(',', '.'));
+  return Number.isFinite(num) ? String(num) : '';
+}
+
 function paintStars(container, score) {
-  const numeric = Number(score) || 0;
+  const numeric = Number(normalizeScore(score)) || 0;
   for (const el of container.querySelectorAll('[data-pick-score], .star-slot')) {
     const idx = Number(el.dataset.star || el.dataset.pickScore);
     el.classList.toggle('is-full', numeric >= idx);
@@ -15,8 +21,9 @@ function paintStars(container, score) {
 }
 
 function formatScore(value) {
-  if (!value) return '—';
-  const num = Number(value);
+  const clean = normalizeScore(value);
+  if (!clean) return '—';
+  const num = Number(clean);
   return `${Number.isInteger(num) ? num : String(num).replace('.', ',')}/5 ★`;
 }
 
@@ -32,7 +39,7 @@ function setupQuickReviewDialog() {
   const notesInput = dialog.querySelector('#quick-review-notes');
 
   const setScore = value => {
-    const clean = value ? String(Number(value)) : '';
+    const clean = normalizeScore(value);
     scoreInput.value = clean;
     paintStars(picker, clean);
     if (readout) readout.textContent = formatScore(clean);
@@ -166,8 +173,27 @@ function initializePage() {
   for (const control of document.querySelectorAll('[data-auto-submit]')) {
     if (initialized.has(control)) continue;
     initialized.add(control);
-    control.addEventListener('change', () => {
+    let viaKeyboard = false;
+    let initialValue = control.value;
+    const submitIfValid = () => {
       if (control.form && control.form.checkValidity()) control.form.requestSubmit();
+    };
+    control.addEventListener('pointerdown', () => { viaKeyboard = false; });
+    control.addEventListener('focus', () => { initialValue = control.value; });
+    control.addEventListener('keydown', event => {
+      if (['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) {
+        viaKeyboard = true;
+      } else if (event.key === 'Enter' && control.value !== initialValue) {
+        viaKeyboard = false;
+        submitIfValid();
+      }
+    });
+    control.addEventListener('change', () => {
+      if (!viaKeyboard) submitIfValid();
+    });
+    control.addEventListener('blur', () => {
+      if (viaKeyboard && control.value !== initialValue) submitIfValid();
+      viaKeyboard = false;
     });
   }
 }

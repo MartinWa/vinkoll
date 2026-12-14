@@ -31,6 +31,7 @@ WINE_CATEGORY = "Vin"
 SEARCH_TTL = 600
 STORE_SEARCH_TTL = 300
 THUMBNAIL_TTL = 1800
+THUMBNAIL_MISS_TTL = 60
 DETAIL_TTL = 14400
 CREDENTIAL_TTL = 3600
 DISCOVERY_CHUNKS = 40
@@ -260,8 +261,6 @@ def _product(row):
     article_number = _text(row.get("productNumber"))
     image_url = _image_url(row)
     if article_number and image_url:
-        if len(_image_urls) >= CACHE_LIMIT * 4:
-            _image_urls.clear()
         _image_urls[article_number] = image_url
     return Product(
         product_id=_text(row.get("productId")),
@@ -306,27 +305,30 @@ def product_image(url):
 def product_thumbnail(article_number):
     """Cached small preview thumbnail for an article seen in search results."""
     url = _image_urls.get(_text(article_number), "")
-    if not url:
+    if not url or not url.endswith(IMAGE_VARIANT):
         return None
-    if url.endswith(IMAGE_VARIANT):
-        thumb_url = url.removesuffix(IMAGE_VARIANT) + IMAGE_THUMB_VARIANT
-        content_type = "image/png"
-    else:
-        thumb_url = url
-        content_type = "image/jpeg"
+    thumb_url = url.removesuffix(IMAGE_VARIANT) + IMAGE_THUMB_VARIANT
     parts = urllib.parse.urlsplit(thumb_url)
     if parts.scheme != "https" or parts.netloc != IMAGE_HOST:
         return None
-    body = _cached(("thumb", thumb_url), THUMBNAIL_TTL, lambda: _fetch_thumbnail(thumb_url))
-    return (body, content_type) if body else None
+    key = ("thumb", thumb_url)
+    hit = _cache.get(key)
+    if hit and hit[1] > time.monotonic():
+        return (hit[0], "image/png") if hit[0] else None
+    body = _fetch_thumbnail(thumb_url)
+    if len(_cache) >= CACHE_LIMIT:
+        _cache.clear()
+        _image_urls.clear()
+    _cache[key] = (body, time.monotonic() + (THUMBNAIL_TTL if body else THUMBNAIL_MISS_TTL))
+    return (body, "image/png") if body else None
 
 
 def _fetch_thumbnail(url):
     try:
         status, body = request(url)
     except ProviderError:
-        return None
-    return body if status == 200 and body else None
+        return b""
+    return body if status == 200 and body else b""
 
 
 def _text(value):
@@ -356,5 +358,6 @@ def _cached(key, ttl, produce):
         # An unknown article is not an answer: it may be listed later under the same number.
         if len(_cache) >= CACHE_LIMIT:
             _cache.clear()
+            _image_urls.clear()
         _cache[key] = (value, time.monotonic() + ttl)
     return value

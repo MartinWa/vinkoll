@@ -274,6 +274,15 @@ def test_product_thumbnail_fetches_small_variant_and_caches(monkeypatch):
     assert client.product_thumbnail("unknown") is None
 
 
+def test_product_thumbnail_caches_cdn_failures_briefly(monkeypatch):
+    client._image_urls.clear()
+    client._image_urls["9900102"] = "https://product-cdn.systembolaget.se/productimages/2/2_800.jpg"
+    calls = install(monkeypatch, lambda request: (503, b""))
+    assert client.product_thumbnail("9900102") is None
+    assert client.product_thumbnail("9900102") is None
+    assert len(calls) == 1
+
+
 def test_search_passes_and_enforces_wine_type_filter(monkeypatch):
     payload = (
         b'{"metadata": {"nextPage": -1}, "products": ['
