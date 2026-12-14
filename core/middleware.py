@@ -51,6 +51,6 @@ class ResponseSecurityMiddleware:
             "form-action 'self'"
         )
         response["Referrer-Policy"] = "same-origin"
-        if not request.path.startswith("/static/"):
+        if not request.path.startswith(("/static/", "/wines/import/image/")):
             response["Cache-Control"] = "no-store"
         return response

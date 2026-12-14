@@ -1,17 +1,144 @@
 {% extends 'base.html' %}{% load i18n %}
 {% block title %}{{ title }} · Vinkoll{% endblock %}
-{% block content %}<section class="form-panel">
-<a class="back" href="{{ back_url }}">← {% translate 'Back' %}</a>
-<h1>{{ title }}</h1>{% if subtitle %}<p>{{ subtitle }}</p>{% endif %}
-{% if no_wines %}
-<p>{% translate 'Create a wine profile in Wines first, then add its bottles here.' %}</p>
-<a class="button" href="{% url 'wine_create' %}">{% translate 'Add wine' %}</a>
-{% else %}
-<form method="post" {% if form.is_multipart %}enctype="multipart/form-data"{% endif %} data-preserve-form>{% csrf_token %}{% if import_url %}{{ form.non_field_errors }}{% for field in form %}{{ field.errors }}{% if field.name == "name" %}<div class="name-with-action"><p>{% if field.label %}{{ field.label_tag }}{% endif %}{{ field }}{% if field.help_text %}<span class="helptext"{% if field.auto_id %} id="{{ field.auto_id }}_helptext"{% endif %}>{{ field.help_text|safe }}</span>{% endif %}</p><button type="submit" class="secondary" formaction="{{ import_url }}">{% translate 'Search Systembolaget' %}</button></div>{% else %}<p{% with classes=field.css_classes %}{% if classes %} class="{{ classes }}"{% endif %}{% endwith %}>{% if field.label %}{{ field.label_tag }}{% endif %}{{ field }}{% if field.help_text %}<span class="helptext"{% if field.auto_id %} id="{{ field.auto_id }}_helptext"{% endif %}>{{ field.help_text|safe }}</span>{% endif %}</p>{% endif %}{% endfor %}{% for field in form.hidden_fields %}{{ field.errors }}{{ field }}{% endfor %}{% else %}{{ form.as_p }}{% endif %}
-<p class="draft-status muted" role="status" {% if not stale_draft %}hidden{% endif %}>
-{% if stale_draft %}{% translate 'Your unsaved input is based on older bottle details.' %}{% else %}{% translate 'Your unsaved input has been restored. Review it before saving.' %}{% endif %}
-<a href="{{ reload_url|default:request.get_full_path }}" data-discard-draft>{% translate 'Discard unsaved input and reload' %}</a></p>
-<button type="submit">{% translate 'Save' %}</button> <a class="button secondary" href="{{ back_url }}">{% translate 'Cancel' %}</a>
-</form>{% endif %}
-{% if wine %}<h2>{% translate 'Reviews' %}</h2><p>{% translate 'Reviews are saved separately and preserve earlier scores and notes.' %}</p><a class="button secondary" href="{% url 'review_add' wine.pk %}{{ context_suffix }}">{% translate 'Add review' %}</a>{% endif %}
-</section>{% endblock %}
+{% block content %}
+<section class="form-panel {% if is_wine_form %}form-panel-wide{% endif %}">
+  <div class="form-header">
+    <a class="back-link" href="{{ back_url }}">← {% translate 'Back' %}</a>
+    <div class="form-title-row">
+      <div>
+        <h1>{{ title }}</h1>
+        {% if subtitle %}<p class="muted form-subtitle">{{ subtitle }}</p>{% endif %}
+      </div>
+    </div>
+  </div>
+
+  {% if no_wines %}
+  <div class="empty-state">
+    <p>{% translate 'Create a wine profile in Wines first, then add its bottles here.' %}</p>
+    <a class="button" href="{% url 'wine_create' %}">{% translate 'Add wine' %}</a>
+  </div>
+  {% else %}
+  <form method="post" {% if form.is_multipart %}enctype="multipart/form-data"{% endif %} data-preserve-form class="modern-form">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    {% for field in form.hidden_fields %}{{ field.errors }}{{ field }}{% endfor %}
+
+    {% if is_wine_form %}
+    <div class="form-grid">
+      <div class="field-cell span-2">
+        {{ form.name.errors }}
+        {% if import_url %}
+        <div class="name-with-action"><div class="name-input-wrap">{{ form.name.label_tag }}{{ form.name }}</div><button type="submit" class="secondary" formaction="{{ import_url }}">{% translate 'Search Systembolaget' %}</button></div>
+        {% else %}
+        {{ form.name.label_tag }}
+        {{ form.name }}
+        {% endif %}
+      </div>
+
+      <div class="field-cell">
+        {{ form.producer.errors }}
+        {{ form.producer.label_tag }}
+        {{ form.producer }}
+      </div>
+      <div class="field-cell">
+        {{ form.wine_type.errors }}
+        {{ form.wine_type.label_tag }}
+        {{ form.wine_type }}
+      </div>
+
+      <div class="field-cell">
+        {{ form.country.errors }}
+        {{ form.country.label_tag }}
+        {{ form.country }}
+      </div>
+      <div class="field-cell">
+        {{ form.region.errors }}
+        {{ form.region.label_tag }}
+        {{ form.region }}
+      </div>
+
+      <div class="field-cell">
+        {{ form.grapes_text.errors }}
+        {{ form.grapes_text.label_tag }}
+        {{ form.grapes_text }}
+      </div>
+      <div class="field-cell">
+        {{ form.volume_ml.errors }}
+        {{ form.volume_ml.label_tag }}
+        {{ form.volume_ml }}
+      </div>
+
+      {% if not form.article_number.is_hidden %}
+      <div class="field-cell span-2">
+        {{ form.article_number.errors }}
+        {{ form.article_number.label_tag }}
+        {{ form.article_number }}
+        {% if form.article_number.help_text %}<span class="helptext">{{ form.article_number.help_text|safe }}</span>{% endif %}
+      </div>
+      {% endif %}
+
+      <div class="field-cell span-2">
+        {{ form.notes.errors }}
+        {{ form.notes.label_tag }}
+        {{ form.notes }}
+      </div>
+
+      <div class="field-cell span-2">
+        {{ form.photo.label_tag }}
+        {{ form.photo.errors }}
+        <div class="photo-editor" data-photo-editor>
+          {% if display_photo %}
+          <div class="photo-preview-wrap" data-photo-preview>
+            <img src="{% url 'wine_image' display_photo.pk 'thumbnail' %}" alt="{{ wine.name }}" class="photo-thumb">
+            {% if user_photo %}
+            <label class="photo-remove-toggle">
+              {{ form.remove_photo }}
+              <span class="photo-remove-btn">{% translate 'Remove photo' %}</span>
+            </label>
+            {% endif %}
+          </div>
+          {% endif %}
+          <div class="photo-upload-controls">
+            {{ form.photo }}
+            {% if form.photo.help_text %}<span class="helptext">{{ form.photo.help_text|safe }}</span>{% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+    {% else %}
+    <div class="form-grid">
+      {% for field in form.visible_fields %}
+      <div class="field-cell {% if field.field.widget.input_type == None or field.name == 'wine' or field.name == 'notes' %}span-2{% endif %}">
+        {{ field.errors }}
+        {% if field.label %}{{ field.label_tag }}{% endif %}
+        {{ field }}
+        {% if field.help_text %}<span class="helptext"{% if field.auto_id %} id="{{ field.auto_id }}_helptext"{% endif %}>{{ field.help_text|safe }}</span>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    <p class="draft-status muted" role="status" {% if not stale_draft %}hidden{% endif %}>
+      {% if stale_draft %}{% translate 'Your unsaved input is based on older bottle details.' %}{% else %}{% translate 'Your unsaved input has been restored. Review it before saving.' %}{% endif %}
+      <a href="{{ reload_url|default:request.get_full_path }}" data-discard-draft>{% translate 'Discard unsaved input and reload' %}</a>
+    </p>
+
+    <div class="form-sticky-bar">
+      <div class="form-sticky-inner">
+        <div class="form-sticky-left">
+          {% if wine and retire_url %}
+          <a class="button danger-ghost" href="{{ retire_url }}">
+            {% if wine.archived %}{% translate 'Restore' %}{% elif wine_used %}{% translate 'Archive' %}{% else %}{% translate 'Delete' %}{% endif %}
+          </a>
+          {% endif %}
+        </div>
+        <div class="form-sticky-right">
+          <a class="button secondary" href="{{ back_url }}">{% translate 'Cancel' %}</a>
+          <button type="submit">{% translate 'Save' %}</button>
+        </div>
+      </div>
+    </div>
+  </form>
+  {% endif %}
+</section>
+{% endblock %}

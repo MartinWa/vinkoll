@@ -4,6 +4,73 @@ const readDraft = key => {
   try { return JSON.parse(sessionStorage.getItem(key)); } catch { return null; }
 };
 const initialized = new WeakSet();
+
+function normalizeScore(value) {
+  if (value === '' || value == null) return '';
+  const num = Number(String(value).replace(',', '.'));
+  return Number.isFinite(num) ? String(num) : '';
+}
+
+function paintStars(container, score) {
+  const numeric = Number(normalizeScore(score)) || 0;
+  for (const el of container.querySelectorAll('[data-pick-score], .star-slot')) {
+    const idx = Number(el.dataset.star || el.dataset.pickScore);
+    el.classList.toggle('is-full', numeric >= idx);
+    el.classList.toggle('is-half', numeric >= idx - 0.5 && numeric < idx);
+  }
+}
+
+function formatScore(value) {
+  const clean = normalizeScore(value);
+  if (!clean) return '—';
+  const num = Number(clean);
+  return `${Number.isInteger(num) ? num : String(num).replace('.', ',')}/5 ★`;
+}
+
+function setupQuickReviewDialog() {
+  const dialog = document.getElementById('quick-review-dialog');
+  if (!dialog || initialized.has(dialog)) return;
+  initialized.add(dialog);
+  const form = dialog.querySelector('[data-quick-review-form]');
+  const title = dialog.querySelector('#quick-review-title');
+  const picker = dialog.querySelector('[data-star-picker]');
+  const readout = dialog.querySelector('[data-star-readout]');
+  const scoreInput = dialog.querySelector('[data-score-input]');
+  const notesInput = dialog.querySelector('#quick-review-notes');
+
+  const setScore = value => {
+    const clean = normalizeScore(value);
+    scoreInput.value = clean;
+    paintStars(picker, clean);
+    if (readout) readout.textContent = formatScore(clean);
+  };
+
+  for (const btn of picker.querySelectorAll('[data-score-value]')) {
+    btn.addEventListener('click', () => setScore(btn.dataset.scoreValue));
+    btn.addEventListener('mouseenter', () => paintStars(picker, btn.dataset.scoreValue));
+  }
+  picker.addEventListener('mouseleave', () => paintStars(picker, scoreInput.value));
+
+  const clearBtn = dialog.querySelector('[data-clear-score]');
+  if (clearBtn) clearBtn.addEventListener('click', () => setScore(''));
+
+  for (const closeBtn of dialog.querySelectorAll('[data-close-dialog]')) {
+    closeBtn.addEventListener('click', () => dialog.close());
+  }
+  dialog.addEventListener('click', event => {
+    if (event.target === dialog) dialog.close();
+  });
+
+  dialog._openForWine = (dataset, initialScore) => {
+    form.action = dataset.reviewUrl;
+    form.elements.token.value = dataset.token;
+    title.textContent = dataset.wineName;
+    notesInput.value = '';
+    setScore(initialScore);
+    dialog.showModal();
+  };
+}
+
 function initializePage() {
   for (const marker of document.querySelectorAll('[data-completed-draft]')) {
     try { sessionStorage.removeItem(prefix + marker.dataset.completedDraft); } catch { /* Optional. */ }
@@ -55,7 +122,8 @@ function initializePage() {
     initialized.add(button);
     button.addEventListener('click', async () => {
       const preview = document.getElementById(button.dataset.copy);
-      const status = button.parentElement.querySelector('[data-copy-status]');
+      const status = button.closest('.markdown-output')?.querySelector('[data-copy-status]')
+        || button.parentElement.querySelector('[data-copy-status]');
       try {
         await navigator.clipboard.writeText(preview.value);
         status.textContent = status.dataset.copied;
@@ -77,7 +145,65 @@ function initializePage() {
     photo.addEventListener('error', fallback);
     if (photo.complete && !photo.naturalWidth) fallback();
   }
+
+  setupQuickReviewDialog();
+  const dialog = document.getElementById('quick-review-dialog');
+  for (const trigger of document.querySelectorAll('[data-star-review]')) {
+    if (initialized.has(trigger)) continue;
+    initialized.add(trigger);
+    trigger.addEventListener('click', event => {
+      if (!dialog || typeof dialog.showModal !== 'function') return;
+      event.preventDefault();
+      dialog._openForWine(trigger.dataset, trigger.dataset.currentScore || '');
+    });
+  }
+
+  for (const editor of document.querySelectorAll('[data-photo-editor]')) {
+    if (initialized.has(editor)) continue;
+    initialized.add(editor);
+    const checkbox = editor.querySelector('input[type="checkbox"]');
+    const preview = editor.querySelector('[data-photo-preview]');
+    if (checkbox && preview) {
+      const sync = () => preview.classList.toggle('is-removing', checkbox.checked);
+      checkbox.addEventListener('change', sync);
+      sync();
+    }
+  }
+
+  for (const control of document.querySelectorAll('[data-auto-submit]')) {
+    if (initialized.has(control)) continue;
+    initialized.add(control);
+    let viaKeyboard = false;
+    let initialValue = control.value;
+    const submitIfValid = () => {
+      if (control.form && control.form.checkValidity()) control.form.requestSubmit();
+    };
+    control.addEventListener('pointerdown', () => { viaKeyboard = false; });
+    control.addEventListener('focus', () => { initialValue = control.value; });
+    control.addEventListener('keydown', event => {
+      if (['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) {
+        viaKeyboard = true;
+      } else if (event.key === 'Enter' && control.value !== initialValue) {
+        viaKeyboard = false;
+        submitIfValid();
+      }
+    });
+    control.addEventListener('change', () => {
+      if (!viaKeyboard) submitIfValid();
+    });
+    control.addEventListener('blur', () => {
+      if (viaKeyboard && control.value !== initialValue) submitIfValid();
+      viaKeyboard = false;
+    });
+  }
 }
+
+document.addEventListener('click', event => {
+  for (const popover of document.querySelectorAll('details.filter-popover[open]')) {
+    if (!popover.contains(event.target)) popover.removeAttribute('open');
+  }
+});
+
 initializePage();
 document.addEventListener('htmx:afterSwap', initializePage);
 document.addEventListener('htmx:beforeSwap', event => {

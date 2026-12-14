@@ -21,6 +21,8 @@ WINE_TYPES = {
     "Starkvin": Wine.Type.FORTIFIED,
     "Dessertvin": Wine.Type.DESSERT,
 }
+TYPE_TO_CATEGORY = {code: category for category, code in WINE_TYPES.items()}
+FILTER_TYPES = [(code, Wine.Type(code).label) for code in TYPE_TO_CATEGORY]
 
 MESSAGES = {
     "unavailable": _(
@@ -35,8 +37,23 @@ MESSAGES = {
 }
 
 
+STORE_MESSAGES = {
+    "unavailable": _(
+        "Systembolaget could not be reached. Try again later or enter the store manually."
+    ),
+    "rate_limited": _("Systembolaget is limiting requests right now. Try again in a few minutes."),
+    "malformed": _(
+        "Systembolaget sent an answer Vinkoll could not read. Enter the store manually instead."
+    ),
+}
+
+
 def message(reason):
     return MESSAGES.get(reason, MESSAGES["unavailable"])
+
+
+def store_message(reason):
+    return STORE_MESSAGES.get(reason, STORE_MESSAGES["unavailable"])
 
 
 def groups(products):
@@ -44,14 +61,23 @@ def groups(products):
     found = {}
     for product in products:
         found.setdefault((product.name, product.producer, product.type), []).append(product)
-    return [
-        {
-            "name": name,
-            "producer": producer,
-            "products": sorted(items, key=lambda item: item.volume_ml or 0),
-        }
-        for (name, producer, _type), items in found.items()
-    ]
+    result = []
+    for (name, producer, wine_type_name), items in found.items():
+        ordered = sorted(items, key=lambda item: item.volume_ml or 0)
+        wine_type = WINE_TYPES.get(wine_type_name, Wine.Type.OTHER)
+        result.append(
+            {
+                "name": name,
+                "producer": producer,
+                "wine_type": wine_type,
+                "wine_type_display": Wine.Type(wine_type).label,
+                "preview_article": next(
+                    (item.article_number for item in ordered if item.image_url), ""
+                ),
+                "products": ordered,
+            }
+        )
+    return result
 
 
 def initial(product):

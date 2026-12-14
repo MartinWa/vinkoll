@@ -1,0 +1,25 @@
+{% load i18n %}
+{% if store_search_error %}
+<p class="notice error compact-notice" role="status">{{ store_search_error }}</p>
+{% elif store_searched %}
+  {% if store_results %}
+  <ul class="store-results">
+    {% for store in store_results %}
+    <li>
+      <div class="store-result-info">
+        <strong>{{ store.name }}</strong>
+        <span class="muted">{% if store.city %}{{ store.city }} · {% endif %}{{ store.site_id }}</span>
+      </div>
+      <form method="post" action="{% url 'store_save' %}" class="store-pick-form">
+        {% csrf_token %}
+        <input type="hidden" name="store_id" value="{{ store.site_id }}">
+        <input type="hidden" name="store_name" value="{{ store.name }}">
+        <button type="submit" class="secondary compact-btn">{% translate 'Choose' %}</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted compact-msg">{% translate 'No stores found.' %}</p>
+  {% endif %}
+{% endif %}

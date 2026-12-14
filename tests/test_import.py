@@ -302,3 +302,31 @@ def test_a_storage_failure_on_the_image_never_fails_the_save(signed_in, monkeypa
     assert response.status_code == 302
     assert Wine.objects.filter(article_number="9900101").exists()
     assert not WineImage.objects.exists()
+
+
+def test_import_preview_thumbnail_serves_cached_image_and_rejects_unknown(signed_in, monkeypatch):
+    from django.test import Client
+
+    assert Client().get("/wines/import/image/9900101/").status_code == 302
+    assert signed_in.get("/wines/import/image/not-digits/").status_code == 404
+    monkeypatch.setattr(provider, "product_thumbnail", lambda article: (b"png-bytes", "image/png"))
+    ok = signed_in.get("/wines/import/image/9900101/")
+    assert ok.status_code == 200
+    assert ok["Content-Type"] == "image/png"
+    assert ok["Cache-Control"] == "private, max-age=1800"
+    assert ok.content == b"png-bytes"
+    monkeypatch.setattr(provider, "product_thumbnail", lambda article: None)
+    assert signed_in.get("/wines/import/image/9900101/").status_code == 404
+
+
+def test_import_search_type_filter_passes_category_and_survives_paging(signed_in, monkeypatch):
+    seen = []
+
+    def search(query, page=1, wine_type=""):
+        seen.append((query, page, wine_type))
+        return SearchPage((synthetic(),), 2 if page == 1 else None)
+
+    monkeypatch.setattr(provider, "search", search)
+    html = signed_in.get("/wines/import/", {"q": "Piemonte", "type": "red"}).content.decode()
+    assert seen == [("Piemonte", 1, "Rött vin")]
+    assert "type=red" in html and "page=2" in html

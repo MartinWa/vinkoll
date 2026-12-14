@@ -426,3 +426,129 @@ def test_password_change_keeps_authenticated_session(client, actor):
     actor.refresh_from_db()
     assert actor.check_password("replacement-secret-1928")
     assert client.get("/").status_code == 200
+
+
+def test_settings_separates_active_and_archived_locations(client, actor):
+    active = Location.objects.create(name="Active Shelf")
+    archived = Location.objects.create(name="Old Shelf", archived=True)
+    client.force_login(actor)
+    response = client.get("/settings/")
+    assert list(response.context["active_locations"]) == [active]
+    assert list(response.context["archived_locations"]) == [archived]
+    html = response.content.decode()
+    assert "Arkiverade platser (1)" in html
+
+
+def test_store_search_returns_htmx_partial_and_handles_provider_errors(client, actor):
+    from integrations.systembolaget.client import ProviderError, Store
+
+    client.force_login(actor)
+    with patch(
+        "cellar.views.systembolaget.search_stores",
+        return_value=(Store(site_id="0102", name="Central", city="Stockholm"),),
+    ):
+        hx = client.get("/settings/store/search/?store_q=Central", HTTP_HX_REQUEST="true")
+        assert hx.status_code == 200
+        body = hx.content.decode()
+        assert "0102" in body and "Central" in body and "<html" not in body
+        full = client.get("/settings/store/search/?store_q=Central")
+        assert full.status_code == 200 and "<html" in full.content.decode()
+
+    with patch(
+        "cellar.views.systembolaget.search_stores", side_effect=ProviderError("unavailable")
+    ):
+        err = client.get("/settings/store/search/?store_q=Central", HTTP_HX_REQUEST="true")
+        assert err.status_code == 200
+        err_html = err.content.decode()
+        assert "notice error" in err_html
+        assert "butiken manuellt" in err_html and "vinet manuellt" not in err_html
+
+
+def test_timeline_shows_concise_diffs_without_collapsibles(client, actor, stocked, wine):
+    bottle = wine.bottles.first()
+    new_location = Location.objects.create(name="Upper rack")
+    edit_bottle(
+        token=uuid4(),
+        actor=actor,
+        bottle_id=bottle.pk,
+        version=bottle.version,
+        location_id=new_location.pk,
+        vintage_kind=Bottle.Vintage.YEAR,
+        vintage_year=2022,
+        purchase_price=321,
+    )
+    client.force_login(actor)
+    response = client.get("/timeline/?action=correct")
+    assert response.status_code == 200
+    html = response.content.decode()
+    assert "<details" not in html
+    assert "2×" not in html
+    assert f"#{bottle.pk}" in html
+    entry = response.context["entries"][0]
+    assert entry["count"] == 1 and entry["bottle_id"] == bottle.pk
+    diff_labels = {label for label, _before, _after in entry["diffs"]}
+    assert len(diff_labels) == 3
+    assert "2022" in html and "Upper rack" in html and "321" in html
+
+
+def test_quick_review_from_detail_and_wines_return_to_origin(client, actor, wine):
+    client.force_login(actor)
+    detail_html = client.get(f"/wines/{wine.pk}/").content.decode()
+    assert 'name="return_to" value="detail"' in detail_html
+    from_detail = client.post(
+        f"/wines/{wine.pk}/reviews/add/",
+        {
+            "token": str(uuid4()),
+            "date": "2026-12-14",
+            "score": "3.0",
+            "notes": "",
+            "return_to": "detail",
+        },
+    )
+    assert from_detail.status_code == 302
+    assert from_detail.url.startswith(f"/wines/{wine.pk}/")
+
+    from_wines = client.post(
+        f"/wines/{wine.pk}/reviews/add/?q=Example",
+        {
+            "token": str(uuid4()),
+            "date": "2026-12-14",
+            "score": "3.5",
+            "notes": "",
+            "return_to": "wines",
+        },
+    )
+    assert from_wines.status_code == 302
+    assert from_wines.url == "/wines/?q=Example"
+    assert wine.reviews.count() == 2
+    wines_html = client.get("/wines/").content.decode()
+    assert 'data-current-score="3.5"' in wines_html
+    assert 'style="--rating:' not in wines_html
+    assert wines_html.count('class="star is-full"') == 3
+
+
+def test_noop_bottle_edit_still_shows_snapshot_in_timeline(client, actor, stocked, wine):
+    bottle = wine.bottles.first()
+    edit_bottle(
+        token=uuid4(),
+        actor=actor,
+        bottle_id=bottle.pk,
+        version=bottle.version,
+        location_id=bottle.location_id,
+        vintage_kind=bottle.vintage_kind,
+        vintage_year=bottle.vintage_year,
+        purchase_price=bottle.purchase_price,
+    )
+    client.force_login(actor)
+    response = client.get("/timeline/?action=correct")
+    entry = response.context["entries"][0]
+    assert entry["diffs"] == []
+    assert entry["snapshot"] != ""
+
+
+def test_add_bottle_from_wines_preselects_wine_and_returns_to_wines(client, actor, wine):
+    client.force_login(actor)
+    page = client.get(f"/bottles/add/?wine={wine.pk}&from=wines&q=Example")
+    assert page.status_code == 200
+    assert page.context["form"].initial["wine"] == wine.pk
+    assert page.context["back_url"] == "/wines/?q=Example"

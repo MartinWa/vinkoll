@@ -1,15 +1,56 @@
 {% extends 'base.html' %}{% load i18n %}
-{% block content %}<h1>{% translate 'Timeline' %}</h1><p class="muted">{% translate 'The latest 100 matching operations.' %}</p>
-<form method="get" class="search-form"><div><label for="wine-filter">{% translate 'Wine' %}</label><select id="wine-filter" name="wine"><option value="">{% translate 'All wines' %}</option>{% for wine in wines %}<option value="{{ wine.pk }}" {% if wine_filter == wine.pk|stringformat:'s' %}selected{% endif %}>{{ wine.name }}</option>{% endfor %}</select></div>
-<div><label for="action-filter">{% translate 'Action' %}</label><select id="action-filter" name="action"><option value="">{% translate 'All actions' %}</option>{% for value, label in actions %}<option value="{{ value }}" {% if action_filter == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div><button type="submit">{% translate 'Filter' %}</button><a class="button secondary" href="{% url 'timeline' %}">{% translate 'Clear filters' %}</a></form>
-<div class="timeline">{% for operation in operations %}<article class="timeline-entry">
-<p class="eyebrow">{{ operation.created_at|date:'Y-m-d H:i' }} · {{ operation.actor.username }}</p>
-{% if operation.kind == 'review' %}{% with review=operation.review %}<h2>{% translate 'Review' %} · <a href="{% url 'wine_detail' review.wine_id %}">{{ review.wine.name }}</a></h2><p>{{ review.date|date:'Y-m-d' }} · {% if review.score != None %}{{ review.score|floatformat:'-1' }}/5 ★{% else %}{% translate 'Unrated' %}{% endif %}</p>{{ review.notes|linebreaks }}{% endwith %}
-{% else %}
-{% with event=operation.events.all.0 %}<h2>{% if event %}{{ event.get_reason_display }} · {{ event.current.wine_name }}{% else %}{% translate 'Location management' %}{% endif %}</h2>{% endwith %}
-<details><summary>{{ operation.events.count }} {% translate 'recorded changes' %}</summary>
-{% for event in operation.events.all %}<p>{{ event.get_reason_display }} · <a href="{% url 'wine_detail' event.bottle.wine_id %}">{% translate 'Bottle' %} #{{ event.bottle_id }}</a></p>
-{% if event.previous %}<p class="muted">{% translate 'Before' %}: {% include 'cellar/event_values.html' with values=event.previous %}</p>{% endif %}
-<p class="muted">{% translate 'After' %}: {% include 'cellar/event_values.html' with values=event.current %}</p>{% endfor %}
-</details>{% endif %}</article>{% empty %}<section class="empty-state"><p>{% translate 'No activity matches these filters.' %}</p></section>{% endfor %}</div>
+{% block content %}
+<div class="list-toolbar">
+  <form method="get" action="{% url 'timeline' %}" class="toolbar-filters" hx-get="{% url 'timeline' %}" hx-target="#timeline-results" hx-select="#timeline-results" hx-swap="outerHTML" hx-push-url="true" hx-trigger="submit, change from:select">
+    <label for="wine-filter" class="sr-only">{% translate 'Wine' %}</label>
+    <select id="wine-filter" name="wine" aria-label="{% translate 'Wine' %}">
+      <option value="">{% translate 'All wines' %}</option>
+      {% for wine in wines %}<option value="{{ wine.pk }}" {% if wine_filter == wine.pk|stringformat:'s' %}selected{% endif %}>{{ wine.name }}</option>{% endfor %}
+    </select>
+    <label for="action-filter" class="sr-only">{% translate 'Action' %}</label>
+    <select id="action-filter" name="action" aria-label="{% translate 'Action' %}">
+      <option value="">{% translate 'All actions' %}</option>
+      {% for value, label in actions %}<option value="{{ value }}" {% if action_filter == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <noscript><button type="submit" class="secondary">{% translate 'Filter' %}</button></noscript>
+    {% if wine_filter or action_filter %}<a class="text-link" href="{% url 'timeline' %}">{% translate 'Clear filters' %}</a>{% endif %}
+  </form>
+  <span class="muted results-count">{% translate 'Latest 100' %}</span>
+</div>
+
+<div id="timeline-results">
+  <div class="timeline-list">
+    {% for entry in entries %}
+    <article class="timeline-row">
+      <div class="timeline-time">
+        <time>{{ entry.operation.created_at|date:'Y-m-d H:i' }}</time>
+        <span class="timeline-actor">{{ entry.operation.actor.username }}</span>
+      </div>
+      <div class="timeline-main">
+        <h2 class="timeline-title">
+          <span class="action-pill action-{{ entry.kind }}">{{ entry.action }}</span>
+          {% if entry.wine_id %}<a href="{% url 'wine_detail' entry.wine_id %}">{{ entry.wine_name }}</a>{% endif %}
+          {% if entry.bottle_id %}<span class="timeline-ref">#{{ entry.bottle_id }}</span>{% elif entry.count > 1 %}<span class="timeline-ref">{{ entry.count }}×</span>{% endif %}
+        </h2>
+        {% if entry.review %}
+        <p class="timeline-detail">
+          <span class="timeline-score">{% if entry.review.score != None %}{{ entry.review.score|floatformat:'-1' }}/5 ★{% else %}{% translate 'Unrated' %}{% endif %}</span>
+          {% if entry.review.notes %}<span class="timeline-note">{{ entry.review.notes }}</span>{% endif %}
+        </p>
+        {% elif entry.diffs %}
+        <div class="timeline-diffs">
+          {% for label, before, after in entry.diffs %}
+          <span class="diff-chip"><span class="diff-label">{{ label }}:</span> <span class="diff-before">{{ before }}</span> → <span class="diff-after">{{ after }}</span></span>
+          {% endfor %}
+        </div>
+        {% elif entry.snapshot %}
+        <p class="timeline-detail muted">{{ entry.snapshot }}</p>
+        {% endif %}
+      </div>
+    </article>
+    {% empty %}
+    <section class="empty-state"><p>{% translate 'No activity matches these filters.' %}</p></section>
+    {% endfor %}
+  </div>
+</div>
 {% endblock %}

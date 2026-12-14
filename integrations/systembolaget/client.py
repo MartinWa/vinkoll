@@ -24,10 +24,14 @@ MAX_BYTES = 4 * 1024 * 1024
 # The image host answers the bare address from a product's ``images`` list with 404, so the
 # size and file type must be part of the address.
 IMAGE_VARIANT = "_800.jpg"
+IMAGE_THUMB_VARIANT = "_200.png"
 IMAGE_HOST = "product-cdn.systembolaget.se"
 PAGE_SIZE = 10
 WINE_CATEGORY = "Vin"
 SEARCH_TTL = 600
+STORE_SEARCH_TTL = 300
+THUMBNAIL_TTL = 1800
+THUMBNAIL_MISS_TTL = 60
 DETAIL_TTL = 14400
 CREDENTIAL_TTL = 3600
 DISCOVERY_CHUNKS = 40
@@ -42,6 +46,7 @@ _PRODUCT_LINK = re.compile(
 )
 
 _cache: dict[tuple, tuple[object, float]] = {}
+_image_urls: dict[str, str] = {}
 _credential: dict[str, object] = {"key": None, "expires": 0.0, "retry_after": 0.0}
 
 
@@ -75,6 +80,15 @@ class Product:
 class SearchPage:
     products: tuple[Product, ...]
     next_page: int | None
+
+
+@dataclass(frozen=True)
+class Store:
+    """One Systembolaget store returned by site search."""
+
+    site_id: str
+    name: str
+    city: str
 
 
 def request(url, key=None):
@@ -138,12 +152,15 @@ def api_json(url):
     return _json(status, body)
 
 
-def search(query, page=1):
+def search(query, page=1, wine_type=""):
     """One page of wine products for a name, producer, article number or product link."""
     text = _query_text(query)
     if not text:
         return SearchPage((), None)
-    return _cached(("search", text, page), SEARCH_TTL, lambda: _search(text, page))
+    category2 = _text(wine_type)
+    return _cached(
+        ("search", text, page, category2), SEARCH_TTL, lambda: _search(text, page, category2)
+    )
 
 
 def product(article_number):
@@ -154,19 +171,48 @@ def product(article_number):
     return _cached(("product", number), DETAIL_TTL, lambda: _detail(number))
 
 
-def _search(text, page):
+def search_stores(query):
+    """Cached Systembolaget store search by name, street or city."""
+    text = _query_text(query)
+    if not text:
+        return ()
+    return _cached(("stores", text), STORE_SEARCH_TTL, lambda: _search_stores(text))
+
+
+def _search_stores(text):
     url = (
         API
-        + "/productsearch/search?"
-        + urllib.parse.urlencode(
-            {
-                "textQuery": text,
-                "size": PAGE_SIZE,
-                "page": page,
-                "categoryLevel1": WINE_CATEGORY,
-            }
-        )
+        + "/sitesearch/site?"
+        + urllib.parse.urlencode({"q": text, "includePredictions": "false"})
     )
+    data = api_json(url)
+    rows = data.get("siteSearchResults")
+    if not isinstance(rows, list):
+        raise ProviderError("malformed")
+    stores = []
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        site_id = _text(row.get("siteId"))
+        name = _text(row.get("displayName"))
+        if not site_id or not name:
+            continue
+        stores.append(Store(site_id=site_id, name=name, city=_text(row.get("city"))))
+        if len(stores) >= 12:
+            break
+    return tuple(stores)
+
+
+def _search(text, page, category2=""):
+    params = {
+        "textQuery": text,
+        "size": PAGE_SIZE,
+        "page": page,
+        "categoryLevel1": WINE_CATEGORY,
+    }
+    if category2:
+        params["categoryLevel2"] = category2
+    url = API + "/productsearch/search?" + urllib.parse.urlencode(params)
     data = api_json(url)
     rows = data.get("products")
     if not isinstance(rows, list):
@@ -178,6 +224,7 @@ def _search(text, page):
         for row in rows
         if isinstance(row, dict)
         if (item := _product(row)).category == WINE_CATEGORY
+        and (not category2 or item.type == category2)
     )
     return SearchPage(products, next_page if isinstance(next_page, int) and next_page > 0 else None)
 
@@ -211,9 +258,13 @@ def _query_text(value):
 
 
 def _product(row):
+    article_number = _text(row.get("productNumber"))
+    image_url = _image_url(row)
+    if article_number and image_url:
+        _image_urls[article_number] = image_url
     return Product(
         product_id=_text(row.get("productId")),
-        article_number=_text(row.get("productNumber")),
+        article_number=article_number,
         short_number=_text(row.get("productNumberShort")),
         name=" ".join(
             part
@@ -227,7 +278,7 @@ def _product(row):
         vintage=_number(row.get("vintage")),
         grapes=tuple(_text(grape) for grape in row.get("grapes") or ()),
         price=_decimal(row.get("price")),
-        image_url=_image_url(row),
+        image_url=image_url,
     )
 
 
@@ -249,6 +300,35 @@ def product_image(url):
     if status != 200 or not body:
         raise ProviderError("unavailable")
     return body
+
+
+def product_thumbnail(article_number):
+    """Cached small preview thumbnail for an article seen in search results."""
+    url = _image_urls.get(_text(article_number), "")
+    if not url or not url.endswith(IMAGE_VARIANT):
+        return None
+    thumb_url = url.removesuffix(IMAGE_VARIANT) + IMAGE_THUMB_VARIANT
+    parts = urllib.parse.urlsplit(thumb_url)
+    if parts.scheme != "https" or parts.netloc != IMAGE_HOST:
+        return None
+    key = ("thumb", thumb_url)
+    hit = _cache.get(key)
+    if hit and hit[1] > time.monotonic():
+        return (hit[0], "image/png") if hit[0] else None
+    body = _fetch_thumbnail(thumb_url)
+    if len(_cache) >= CACHE_LIMIT:
+        _cache.clear()
+        _image_urls.clear()
+    _cache[key] = (body, time.monotonic() + (THUMBNAIL_TTL if body else THUMBNAIL_MISS_TTL))
+    return (body, "image/png") if body else None
+
+
+def _fetch_thumbnail(url):
+    try:
+        status, body = request(url)
+    except ProviderError:
+        return b""
+    return body if status == 200 and body else b""
 
 
 def _text(value):
@@ -278,5 +358,6 @@ def _cached(key, ttl, produce):
         # An unknown article is not an answer: it may be listed later under the same number.
         if len(_cache) >= CACHE_LIMIT:
             _cache.clear()
+            _image_urls.clear()
         _cache[key] = (value, time.monotonic() + ttl)
     return value

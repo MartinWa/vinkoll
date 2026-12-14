@@ -7,6 +7,7 @@ urlpatterns = [
     path("wines/", views.wines, name="wines"),
     path("wines/add/", views.wine_create, name="wine_create"),
     path("wines/import/", views.wine_import, name="wine_import"),
+    path("wines/import/image/<str:article>/", views.wine_import_image, name="wine_import_image"),
     path("wines/<int:pk>/edit/", views.wine_edit, name="wine_edit"),
     path("wines/<int:pk>/retire/", views.wine_retire, name="wine_retire"),
     path("wines/<int:pk>/", views.wine_detail, name="wine_detail"),
@@ -21,5 +22,6 @@ urlpatterns = [
     path("settings/locations/<int:pk>/", views.location_edit, name="location_edit"),
     path("settings/locations/<int:pk>/retire/", views.location_retire, name="location_retire"),
     path("settings/store/", views.store_save, name="store_save"),
+    path("settings/store/search/", views.store_search, name="store_search"),
     path("settings/markdown/<str:kind>/", views.markdown_generate, name="markdown_generate"),
 ]

@@ -1,0 +1,40 @@
+{% load i18n %}
+<dialog id="quick-review-dialog" class="review-dialog" aria-labelledby="quick-review-title">
+  <form method="post" action="" class="review-dialog-form" data-quick-review-form>
+    {% csrf_token %}
+    <input type="hidden" name="token" value="">
+    <input type="hidden" name="date" value="{{ today }}">
+    <input type="hidden" name="return_to" value="{{ return_to|default:'wines' }}">
+    <div class="dialog-header">
+      <div>
+        <p class="eyebrow">{% translate 'Review' %}</p>
+        <h2 id="quick-review-title"></h2>
+      </div>
+      <button type="button" class="icon-button" data-close-dialog aria-label="{% translate 'Cancel' %}">×</button>
+    </div>
+    <div class="dialog-body">
+      <div class="star-picker-wrap">
+        <div class="star-picker" data-star-picker role="group" aria-label="{% translate 'Score' %}">
+          {% for n in '12345' %}
+          <span class="star-slot" data-star="{{ n }}">
+            <button type="button" class="star-half star-half-left" data-score-value="{{ n|add:'-1' }}.5" {% if n == '1' %}disabled hidden{% endif %} aria-label="{{ n|add:'-1' }}.5/5"></button>
+            <button type="button" class="star-half star-half-right" data-score-value="{{ n }}.0" aria-label="{{ n }}/5"></button>
+            <span class="star-glyph" aria-hidden="true">★</span>
+          </span>
+          {% endfor %}
+        </div>
+        <span class="star-readout" data-star-readout></span>
+        <button type="button" class="text-button" data-clear-score>{% translate 'Clear' %}</button>
+        <input type="hidden" name="score" value="" data-score-input>
+      </div>
+      <div class="field-group">
+        <label for="quick-review-notes" class="sr-only">{% translate 'Comment (optional)' %}</label>
+        <textarea id="quick-review-notes" name="notes" rows="3" placeholder="{% translate 'Add an optional comment…' %}"></textarea>
+      </div>
+    </div>
+    <div class="dialog-actions">
+      <button type="button" class="secondary" data-close-dialog>{% translate 'Cancel' %}</button>
+      <button type="submit">{% translate 'Save' %}</button>
+    </div>
+  </form>
+</dialog>

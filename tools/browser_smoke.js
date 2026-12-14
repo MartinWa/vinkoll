@@ -21,7 +21,8 @@ async page => {
   await page.getByRole('link', {name: 'Källare', exact: true}).click();
   assert(!await page.getByRole('link', {name: 'Exempel · Webbläsartest', exact: true}).count(), 'Profile created inventory');
   await page.getByRole('link', {name: 'Viner', exact: true}).click();
-  await page.locator('article').filter({hasText: 'Exempel · Webbläsartest'}).getByRole('link', {name: 'Ta bort / arkivera'}).click();
+  await page.locator('article').filter({hasText: 'Exempel · Webbläsartest'}).getByRole('link', {name: 'Redigera', exact: true}).click();
+  await page.getByRole('link', {name: 'Ta bort', exact: true}).click();
   await page.getByRole('button', {name: 'Bekräfta', exact: true}).click();
   assert(!await page.getByRole('link', {name: 'Exempel · Webbläsartest', exact: true}).count(), 'Unused profile was not deleted');
 
