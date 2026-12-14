@@ -28,6 +28,7 @@ IMAGE_HOST = "product-cdn.systembolaget.se"
 PAGE_SIZE = 10
 WINE_CATEGORY = "Vin"
 SEARCH_TTL = 600
+STORE_SEARCH_TTL = 300
 DETAIL_TTL = 14400
 CREDENTIAL_TTL = 3600
 DISCOVERY_CHUNKS = 40
@@ -75,6 +76,15 @@ class Product:
 class SearchPage:
     products: tuple[Product, ...]
     next_page: int | None
+
+
+@dataclass(frozen=True)
+class Store:
+    """One Systembolaget store returned by site search."""
+
+    site_id: str
+    name: str
+    city: str
 
 
 def request(url, key=None):
@@ -152,6 +162,38 @@ def product(article_number):
     if not number.isdigit():
         raise ValueError(article_number)
     return _cached(("product", number), DETAIL_TTL, lambda: _detail(number))
+
+
+def search_stores(query):
+    """Cached Systembolaget store search by name, street or city."""
+    text = _query_text(query)
+    if not text:
+        return ()
+    return _cached(("stores", text), STORE_SEARCH_TTL, lambda: _search_stores(text))
+
+
+def _search_stores(text):
+    url = (
+        API
+        + "/sitesearch/site?"
+        + urllib.parse.urlencode({"q": text, "includePredictions": "false"})
+    )
+    data = api_json(url)
+    rows = data.get("siteSearchResults")
+    if not isinstance(rows, list):
+        raise ProviderError("malformed")
+    stores = []
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        site_id = _text(row.get("siteId"))
+        name = _text(row.get("displayName"))
+        if not site_id or not name:
+            continue
+        stores.append(Store(site_id=site_id, name=name, city=_text(row.get("city"))))
+        if len(stores) >= 12:
+            break
+    return tuple(stores)
 
 
 def _search(text, page):

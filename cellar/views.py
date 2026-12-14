@@ -7,6 +7,7 @@ from django.db.models import Count, Prefetch, Q
 from django.http import FileResponse, Http404, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.http import urlencode
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_http_methods
@@ -147,6 +148,7 @@ def cellar(request):
     for wine in wines:
         wine.available_count = counts[wine.pk]
         wine.operation_token = uuid.uuid4()
+        wine.review_token = uuid.uuid4()
     locations = list(location_options(scope))
     return render(
         request,
@@ -160,6 +162,7 @@ def cellar(request):
             "cellar_url": cellar_url(scope, query),
             "clear_url": cellar_url(scope),
             "q": query,
+            "today": timezone.localdate().isoformat(),
             "context_suffix": context_suffix(request),
         },
     )
@@ -167,15 +170,19 @@ def cellar(request):
 
 def wines(request):
     archived = request.GET.get("archived") == "1"
+    wine_list = list(
+        card_data(search_wines(Wine.objects.filter(archived=archived), query_text(request)))
+    )
+    for wine in wine_list:
+        wine.review_token = uuid.uuid4()
     return render(
         request,
         "cellar/wines.html",
         {
-            "wines": card_data(
-                search_wines(Wine.objects.filter(archived=archived), query_text(request))
-            ),
+            "wines": wine_list,
             "archived": archived,
             "q": query_text(request),
+            "today": timezone.localdate().isoformat(),
             "clear_url": with_query(reverse("wines"), {"archived": "1" if archived else ""}),
             "active_url": with_query(reverse("wines"), {"q": query_text(request)}),
             "archived_url": with_query(
@@ -205,6 +212,7 @@ def wine_create(request):
         _("Add wine"),
         catalogue_url(request),
         import_url=reverse("wine_import"),
+        is_wine_form=True,
     )
 
 
@@ -269,6 +277,7 @@ def wine_import(request):
             _("Import wine"),
             with_query(reverse("wine_import"), {"q": query}),
             subtitle=_("Check the details from Systembolaget. The wine is saved without bottles."),
+            is_wine_form=True,
         )
     products, next_page, failed = (), None, False
     if request.method == "POST":
@@ -316,13 +325,21 @@ def wine_edit(request, pk):
         else:
             saved(request, _("Wine saved."))
             return redirect(catalogue_url(request))
+    user_photo = wine.images.filter(source="user", active=True).first()
+    display_photo = user_photo or wine.images.filter(active=True).first()
+    wine_used = wine.bottles.exists() or wine.reviews.exists()
     return form_page(
         request,
         form,
         _("Edit wine"),
         catalogue_url(request),
         wine=wine,
+        wine_used=wine_used,
+        user_photo=user_photo,
+        display_photo=display_photo,
+        retire_url=reverse("wine_retire", args=[wine.pk]) + context_suffix(request),
         context_suffix=context_suffix(request),
+        is_wine_form=True,
     )
 
 
@@ -354,6 +371,7 @@ def wine_retire(request, pk):
 
 def wine_detail(request, pk):
     wine = get_object_or_404(card_data(Wine.objects.all()), pk=pk)
+    wine.review_token = uuid.uuid4()
     scope = location_scope(request)
     available = wine.bottles.filter(state=Bottle.State.AVAILABLE).select_related("wine", "location")
     return render(
@@ -364,6 +382,7 @@ def wine_detail(request, pk):
             "groups": bottle_groups(list(scoped(available, scope))),
             "total": available.count(),
             "scope": scope,
+            "today": timezone.localdate().isoformat(),
             "back_url": catalogue_url(request)
             if request.GET.get("from") == "wines"
             else cellar_url(scope, query_text(request)),
@@ -377,7 +396,18 @@ def wine_detail(request, pk):
 @require_http_methods(["GET", "POST"])
 def bottle_add(request):
     scope = location_scope(request)
-    form = AddBottlesForm(request.POST if request.method == "POST" else None)
+    from_wines = request.GET.get("from") == "wines"
+    back_url = catalogue_url(request) if from_wines else cellar_url(scope, query_text(request))
+    initial = {}
+    selected_wine = request.GET.get("wine", "")
+    if (
+        selected_wine.isascii()
+        and selected_wine.isdecimal()
+        and len(selected_wine) <= 19
+        and Wine.objects.filter(pk=int(selected_wine), archived=False).exists()
+    ):
+        initial["wine"] = int(selected_wine)
+    form = AddBottlesForm(request.POST if request.method == "POST" else None, initial=initial)
     if request.method == "POST" and form.is_valid():
         try:
             operation = add_bottles(actor=request.user, **form.service_data())
@@ -385,12 +415,12 @@ def bottle_add(request):
             service_error(form, exc)
         else:
             saved(request, _("Bottles added."), operation.token, form.cleaned_data.get("token"))
-            return redirect(cellar_url(scope, query_text(request)))
+            return redirect(back_url)
     return form_page(
         request,
         form,
         _("Add bottles"),
-        cellar_url(scope, query_text(request)),
+        back_url,
         no_wines=not form.is_bound and not Wine.objects.filter(archived=False).exists(),
     )
 
@@ -463,6 +493,121 @@ def consume(request, pk):
     )
 
 
+def _vintage_text(values):
+    kind = values.get("vintage_kind")
+    if kind == "year" and values.get("vintage_year") is not None:
+        return str(values["vintage_year"])
+    if kind == "non_vintage":
+        return _("Non-vintage")
+    return _("Unknown")
+
+
+def _location_text(values):
+    return values.get("location_name") or _("Unassigned")
+
+
+def _price_text(values):
+    price = values.get("purchase_price")
+    return f"{price} kr" if price is not None else _("Price unknown")
+
+
+def _state_text(values):
+    state = values.get("state")
+    if state == "available":
+        return _("Available")
+    if state == "consumed":
+        return _("Consumed")
+    return _("Removed")
+
+
+def _event_diffs(previous, current):
+    diffs = []
+    if _vintage_text(previous) != _vintage_text(current):
+        diffs.append((_("Vintage"), _vintage_text(previous), _vintage_text(current)))
+    if _location_text(previous) != _location_text(current):
+        diffs.append((_("Location"), _location_text(previous), _location_text(current)))
+    if _price_text(previous) != _price_text(current):
+        diffs.append((_("Price"), _price_text(previous), _price_text(current)))
+    if previous.get("state") != current.get("state"):
+        diffs.append((_("State"), _state_text(previous), _state_text(current)))
+    return diffs
+
+
+def _timeline_entry(operation):
+    if operation.kind == "review":
+        review = operation.review
+        return {
+            "operation": operation,
+            "kind": "review",
+            "action": _("Review"),
+            "wine_id": review.wine_id,
+            "wine_name": review.wine.name,
+            "review": review,
+            "count": 0,
+            "bottle_id": None,
+            "diffs": [],
+            "snapshot": "",
+        }
+    events = list(operation.events.all())
+    if not events:
+        return {
+            "operation": operation,
+            "kind": "location",
+            "action": _("Location management"),
+            "wine_id": None,
+            "wine_name": "",
+            "review": None,
+            "count": 0,
+            "bottle_id": None,
+            "diffs": [],
+            "snapshot": "",
+        }
+    first = events[0]
+    count = len(events)
+    wine_ids = {event.bottle.wine_id for event in events}
+    wine_id = first.bottle.wine_id if len(wine_ids) == 1 else None
+    wine_name = first.current.get("wine_name", "") if len(wine_ids) == 1 else ""
+    diffs = []
+    snapshot = ""
+    if first.previous:
+        if count == 1:
+            diffs = _event_diffs(first.previous, first.current)
+        else:
+            # Summarize bulk moves (e.g., location reassignment) concisely.
+            prev_loc = _location_text(first.previous)
+            curr_loc = _location_text(first.current)
+            if prev_loc != curr_loc:
+                diffs = [(_("Location"), prev_loc, curr_loc)]
+        if not diffs and first.reason in {"consume", "gift", "loss", "adjustment"}:
+            snapshot = " · ".join(
+                [
+                    _vintage_text(first.current),
+                    _location_text(first.current),
+                    _price_text(first.current),
+                ]
+            )
+    else:
+        snapshot = " · ".join(
+            [
+                _vintage_text(first.current),
+                _location_text(first.current),
+                _price_text(first.current),
+            ]
+        )
+    return {
+        "operation": operation,
+        "kind": first.reason,
+        "action": first.get_reason_display(),
+        "wine_id": wine_id,
+        "wine_name": wine_name,
+        "review": None,
+        "count": count,
+        "bottle_id": first.bottle_id if count == 1 else None,
+        "diffs": diffs,
+        "snapshot": snapshot,
+    }
+
+
 def timeline(request):
     wine_id = request.GET.get("wine", "")
     reason = request.GET.get("action", "")
@@ -494,11 +639,13 @@ def timeline(request):
             operations = operations.filter(events__reason=reason)
         else:
             raise Http404
+    limited = operations.distinct()[:100]
     return render(
         request,
         "cellar/timeline.html",
         {
-            "operations": operations.distinct()[:100],
+            "operations": limited,
+            "entries": [_timeline_entry(op) for op in limited],
             "wines": Wine.objects.all(),
             "wine_filter": wine_id,
             "action_filter": reason,
@@ -514,6 +661,8 @@ def settings_context(**extra):
         "form": LocationForm(),
         "store_form": StoreForm(instance=preferences),
         "locations": Location.objects.all(),
+        "active_locations": Location.objects.filter(archived=False),
+        "archived_locations": Location.objects.filter(archived=True),
         "export_locations": location_options(),
         "export_scope": "all",
         **extra,
@@ -590,7 +739,13 @@ def bottle_remove(request, pk):
 @require_http_methods(["GET", "POST"])
 def review_add(request, pk):
     wine = get_object_or_404(Wine, pk=pk)
-    back_url = reverse("wine_detail", args=[pk]) + context_suffix(request)
+    return_to = request.POST.get("return_to") or request.GET.get("return_to")
+    if return_to == "wines":
+        back_url = catalogue_url(request)
+    elif return_to == "cellar":
+        back_url = cellar_url(location_scope(request), query_text(request))
+    else:
+        back_url = reverse("wine_detail", args=[pk]) + context_suffix(request)
     form = ReviewForm(request.POST if request.method == "POST" else None)
     if request.method == "POST" and form.is_valid():
         try:
@@ -650,6 +805,26 @@ def store_save(request):
         saved(request, _("Preferred store saved."))
         return redirect("settings")
     return render(request, "cellar/settings.html", settings_context(store_form=form))
+
+
+@require_http_methods(["GET"])
+def store_search(request):
+    query = request.GET.get("store_q", "").strip()[:200]
+    stores, error = (), ""
+    if query:
+        try:
+            stores = systembolaget.search_stores(query)
+        except ProviderError as exc:
+            error = imports.message(exc.reason)
+    context = {
+        "store_q": query,
+        "store_results": stores,
+        "store_searched": bool(query) and not error,
+        "store_search_error": error,
+    }
+    if request.headers.get("HX-Request") == "true":
+        return render(request, "cellar/store_search_results.html", context)
+    return render(request, "cellar/settings.html", settings_context(**context))
 
 
 @require_http_methods(["POST"])

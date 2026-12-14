@@ -238,3 +238,24 @@ def test_a_failing_discovery_is_not_repeated_on_every_request(monkeypatch):
     with pytest.raises(client.ProviderError):
         client.search("99001")
     assert len(calls) == 2
+
+
+def test_store_search_parses_and_caches_results(monkeypatch):
+    payload = (
+        b'{"siteSearchResults": ['
+        b'{"siteId": "0102", "displayName": "Falt", "city": "Stockholm"},'
+        b'{"siteId": "", "displayName": "Skipped"}'
+        b"]}"
+    )
+
+    def handler(request):
+        if request.full_url.startswith(client.API + "/sitesearch/site"):
+            return 200, payload
+        return 200, b'src="/_next/static/chunks/app.js" NEXT_PUBLIC_API_KEY_APIM:"k1"'
+
+    calls = install(monkeypatch, handler)
+    first = client.search_stores("Falt")
+    second = client.search_stores("Falt")
+    assert first == second == (client.Store(site_id="0102", name="Falt", city="Stockholm"),)
+    assert sum("/sitesearch/site" in req.full_url for req in calls) == 1
+    assert client.search_stores("   ") == ()

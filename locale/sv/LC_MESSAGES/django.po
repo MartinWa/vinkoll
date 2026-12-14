@@ -697,3 +697,63 @@ msgstr "Föregående sida"
 
 msgid "Next page"
 msgstr "Nästa sida"
+
+msgid "Price"
+msgstr "Pris"
+
+msgid "State"
+msgstr "Status"
+
+msgid "Clear"
+msgstr "Rensa"
+
+msgid "Comment (optional)"
+msgstr "Kommentar (valfri)"
+
+msgid "Add an optional comment…"
+msgstr "Lägg till en valfri kommentar…"
+
+msgid "Rate %(score)s out of 5"
+msgstr "Betygsätt %(score)s av 5"
+
+msgid "Rate"
+msgstr "Betygsätt"
+
+msgid "Status"
+msgstr "Status"
+
+msgid "Remove photo"
+msgstr "Ta bort foto"
+
+msgid "Archive"
+msgstr "Arkivera"
+
+msgid "Delete"
+msgstr "Ta bort"
+
+msgid "Latest 100"
+msgstr "Senaste 100"
+
+msgid "New location name…"
+msgstr "Namn på ny plats…"
+
+msgid "Archived locations"
+msgstr "Arkiverade platser"
+
+msgid "Search Systembolaget store"
+msgstr "Sök butik på Systembolaget"
+
+msgid "Search store by name or city…"
+msgstr "Sök butik på namn eller ort…"
+
+msgid "No stores found."
+msgstr "Inga butiker hittades."
+
+msgid "Grapes"
+msgstr "Druvor"
+
+msgid "Remove"
+msgstr "Ta bort"
+
+msgid "Add bottle"
+msgstr "Lägg till flaska"

@@ -426,3 +426,83 @@ def test_password_change_keeps_authenticated_session(client, actor):
     actor.refresh_from_db()
     assert actor.check_password("replacement-secret-1928")
     assert client.get("/").status_code == 200
+
+
+def test_settings_separates_active_and_archived_locations(client, actor):
+    active = Location.objects.create(name="Active Shelf")
+    archived = Location.objects.create(name="Old Shelf", archived=True)
+    client.force_login(actor)
+    response = client.get("/settings/")
+    assert list(response.context["active_locations"]) == [active]
+    assert list(response.context["archived_locations"]) == [archived]
+    html = response.content.decode()
+    assert "Arkiverade platser (1)" in html
+
+
+def test_store_search_returns_htmx_partial_and_handles_provider_errors(client, actor):
+    from integrations.systembolaget.client import ProviderError, Store
+
+    client.force_login(actor)
+    with patch(
+        "cellar.views.systembolaget.search_stores",
+        return_value=(Store(site_id="0102", name="Central", city="Stockholm"),),
+    ):
+        hx = client.get("/settings/store/search/?store_q=Central", HTTP_HX_REQUEST="true")
+        assert hx.status_code == 200
+        body = hx.content.decode()
+        assert "0102" in body and "Central" in body and "<html" not in body
+        full = client.get("/settings/store/search/?store_q=Central")
+        assert full.status_code == 200 and "<html" in full.content.decode()
+
+    with patch(
+        "cellar.views.systembolaget.search_stores", side_effect=ProviderError("unavailable")
+    ):
+        err = client.get("/settings/store/search/?store_q=Central", HTTP_HX_REQUEST="true")
+        assert err.status_code == 200
+        assert "notice error" in err.content.decode()
+
+
+def test_timeline_shows_concise_diffs_without_collapsibles(client, actor, stocked, wine):
+    bottle = wine.bottles.first()
+    edit_bottle(
+        token=uuid4(),
+        actor=actor,
+        bottle_id=bottle.pk,
+        version=bottle.version,
+        location_id=bottle.location_id,
+        vintage_kind=Bottle.Vintage.YEAR,
+        vintage_year=2022,
+        purchase_price=bottle.purchase_price,
+    )
+    client.force_login(actor)
+    response = client.get("/timeline/?action=correct")
+    assert response.status_code == 200
+    html = response.content.decode()
+    assert "<details" not in html
+    assert "2022" in html
+    assert len(response.context["entries"][0]["diffs"]) == 1
+
+
+def test_quick_review_from_wines_returns_to_wines_with_context(client, actor, wine):
+    client.force_login(actor)
+    response = client.post(
+        f"/wines/{wine.pk}/reviews/add/?q=Example",
+        {
+            "token": str(uuid4()),
+            "date": "2026-12-14",
+            "score": "4.0",
+            "notes": "",
+            "return_to": "wines",
+        },
+    )
+    assert response.status_code == 302
+    assert response.url == "/wines/?q=Example"
+    assert wine.reviews.count() == 1
+
+
+def test_add_bottle_from_wines_preselects_wine_and_returns_to_wines(client, actor, wine):
+    client.force_login(actor)
+    page = client.get(f"/bottles/add/?wine={wine.pk}&from=wines&q=Example")
+    assert page.status_code == 200
+    assert page.context["form"].initial["wine"] == wine.pk
+    assert page.context["back_url"] == "/wines/?q=Example"

@@ -1,5 +1,11 @@
 {% load i18n %}
-<label for="{{ output_id }}">{% translate 'Markdown preview' %}</label>
-<textarea id="{{ output_id }}" class="markdown-preview" rows="12" readonly spellcheck="false">{{ markdown }}</textarea>
-<button type="button" class="secondary" data-copy="{{ output_id }}">{% translate 'Copy' %}</button>
-<p role="status" class="muted" data-copy-status data-copied="{% translate 'Copied.' %}" data-copy-failed="{% translate 'Select and copy the text manually.' %}"></p>
+<div class="markdown-output">
+  <div class="markdown-output-head">
+    <label for="{{ output_id }}" class="muted">{% translate 'Markdown preview' %}</label>
+    <div class="markdown-copy-wrap">
+      <span role="status" class="muted copy-status" data-copy-status data-copied="{% translate 'Copied.' %}" data-copy-failed="{% translate 'Select and copy the text manually.' %}"></span>
+      <button type="button" class="secondary compact-btn" data-copy="{{ output_id }}">{% translate 'Copy' %}</button>
+    </div>
+  </div>
+  <textarea id="{{ output_id }}" class="markdown-preview" rows="10" readonly spellcheck="false">{{ markdown }}</textarea>
+</div>
