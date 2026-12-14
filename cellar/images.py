@@ -91,10 +91,10 @@ def save_wine_form(form):
     try:
         with transaction.atomic():
             wine = form.save()
-            if prepared or form.cleaned_data.get("remove_photo"):
-                WineImage.objects.filter(wine=wine, source="user", active=True).update(active=False)
             if prepared:
                 create_image_row(wine, prepared, "user", "", files)
+            elif form.cleaned_data.get("remove_photo"):
+                WineImage.objects.filter(wine=wine, source="user", active=True).update(active=False)
         return wine
     except Exception:
         delete_files(attempted)

@@ -141,20 +141,24 @@ def test_manual_wine_and_bottle_add_are_separate(client, actor, location):
 def test_a_saved_addition_clears_the_draft_that_submitted_it(client, actor, wine, location):
     client.force_login(actor)
     token = uuid4()
-    response = client.post(
-        "/bottles/add/",
-        {
-            "token": str(token),
-            "wine": wine.pk,
-            "location": location.pk,
-            "quantity": 1,
-            "vintage_kind": "unknown",
-        },
-        follow=True,
-    )
+    payload = {
+        "token": str(token),
+        "wine": wine.pk,
+        "location": location.pk,
+        "quantity": 1,
+        "vintage_kind": "unknown",
+    }
+    response = client.post("/bottles/add/", payload, follow=True)
     content = response.content.decode()
     # The browser drops a draft whose token the server reports as completed.
+    assert content.count("data-completed-operation") == 1
     assert f'data-completed-operation="{token}"' in content
+    # An edited retry carrying the same token saves a new operation and still clears that draft.
+    retry = client.post("/bottles/add/", {**payload, "quantity": 2}, follow=True)
+    retry_content = retry.content.decode()
+    assert f'data-completed-operation="{token}"' in retry_content
+    assert retry_content.count("data-completed-operation") == 2
+    assert wine.bottles.count() == 3
 
 
 def test_invalid_form_preserves_input(client, actor, wine):

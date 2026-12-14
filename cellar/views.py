@@ -108,11 +108,10 @@ def context_suffix(request):
 def saved(request, text, *tokens):
     messages.success(request, text)
     messages.info(request, request.get_full_path(), extra_tags="completed-draft")
-    for token in tokens:
+    for token in dict.fromkeys(str(token) for token in tokens if token):
         # The browser clears the draft that produced this save after the server confirms it, so a
         # revisited form starts from a fresh token instead of replaying the old operation.
-        if token:
-            messages.info(request, str(token), extra_tags="completed-operation")
+        messages.info(request, token, extra_tags="completed-operation")
 
 
 def form_page(request, form, title, back_url, **extra):

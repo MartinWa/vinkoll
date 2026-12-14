@@ -243,7 +243,7 @@ def _image_url(row):
 def product_image(url):
     """One bounded image download. Only the provider's image host may be fetched."""
     parts = urllib.parse.urlsplit(url or "")
-    if parts.scheme != "https" or parts.hostname != IMAGE_HOST:
+    if parts.scheme != "https" or parts.netloc != IMAGE_HOST:
         raise ProviderError("malformed")
     status, body = request(url)
     if status != 200 or not body:

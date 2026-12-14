@@ -165,6 +165,8 @@ def test_product_image_downloads_only_from_the_provider_host(monkeypatch):
         "http://product-cdn.systembolaget.se/productimages/900001/900001_800.jpg",
         "https://example.test/productimages/900001/900001_800.jpg",
         "https://product-cdn.systembolaget.se.example.test/900001_800.jpg",
+        "https://product-cdn.systembolaget.se:8443/productimages/900001/900001_800.jpg",
+        "https://user@product-cdn.systembolaget.se/productimages/900001/900001_800.jpg",
         "",
     ],
 )
