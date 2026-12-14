@@ -16,7 +16,7 @@
       <label for="q" class="sr-only">{% translate 'Search Systembolaget' %}</label>
       <input type="search" id="q" name="q" value="{{ q }}" maxlength="200" required placeholder="{% translate 'Search Systembolaget' %}">
       <label for="import-type" class="sr-only">{% translate 'Type' %}</label>
-      <select id="import-type" name="type" aria-label="{% translate 'Type' %}">
+      <select id="import-type" name="type" aria-label="{% translate 'Type' %}" data-auto-submit>
         <option value="">{% translate 'All types' %}</option>
         {% for value, label in type_choices %}<option value="{{ value }}" {% if selected_type == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
       </select>

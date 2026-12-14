@@ -162,6 +162,14 @@ function initializePage() {
       sync();
     }
   }
+
+  for (const control of document.querySelectorAll('[data-auto-submit]')) {
+    if (initialized.has(control)) continue;
+    initialized.add(control);
+    control.addEventListener('change', () => {
+      if (control.form && control.form.checkValidity()) control.form.requestSubmit();
+    });
+  }
 }
 
 document.addEventListener('click', event => {
