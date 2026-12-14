@@ -20,6 +20,8 @@ Single-product lookup returned 200 for the full article number, and 404 for the 
 
 Observed wine data included grape blends, null vintages, omitted/empty grape lists and different sizes. Source vintage is a suggestion for later bottle entry, never an assertion about bottles owned. A null or missing vintage alone does not distinguish unknown vintage from non-vintage. Keep internal `productId`, full `productNumber` and short `productNumberShort` as separate strings.
 
+Product images appear in a `images` list on both search rows and the individual lookup, as `imageUrl` without a size or extension, plus `fileType`, and `imageModules` listing sizes `20`–`800` and `avif;webp;jpg;png`. The bare `imageUrl` returned 404; `_800.jpg`, `_800.png` and `_200.png` returned 200, while `_1600.png` and `_999.png` returned 404. Vinkoll therefore requests `_800.jpg` from `product-cdn.systembolaget.se` only, re-encodes it like an upload and keeps one private copy. Not every product is guaranteed to have a retrievable image; a failure is treated as absent, not as an outage of the profile save.
+
 ## Upstream authentication
 
 The website loads JavaScript chunks containing `NEXT_PUBLIC_API_KEY_APIM`. The released client fetches the homepage, enumerates its `/_next/static/chunks/…js` scripts and extracts that value. This was reproduced successfully; 18 chunks were checked in the observed build. Search without the header returned 401.

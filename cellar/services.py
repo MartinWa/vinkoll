@@ -1,11 +1,12 @@
 """Short, atomic inventory writes. SQLite IMMEDIATE serializes competing writers.
 
 Operation receipts are permanent: a lost-response retry returns the same operation.
-Tokens are bound to the actor and canonical input, so they cannot be reused for another change.
+A token is bound to the actor and the canonical input, so changed input is saved as a new change.
 """
 
 import hashlib
 import json
+import uuid
 from itertools import groupby
 
 from django.core.exceptions import ValidationError
@@ -59,18 +60,24 @@ def snapshot(bottle):
     }
 
 
+def _bound_to(row, actor, kind):
+    if row and (row.actor_id != actor.pk or row.kind != kind):
+        raise InventoryError(_("This operation token has already been used for another change."))
+    return row
+
+
 def receipt(token, actor, kind, payload):
+    """Return the completed operation for a replay, else ``None`` and the token to use."""
     fingerprint = hashlib.sha256(
         json.dumps(payload, sort_keys=True, default=str).encode()
     ).hexdigest()
-    existing = InventoryOperation.objects.filter(token=token).first()
-    if existing and (
-        existing.actor_id != actor.pk
-        or existing.kind != kind
-        or existing.fingerprint != fingerprint
-    ):
-        raise InventoryError(_("This operation token has already been used for another change."))
-    return existing, fingerprint
+    existing = _bound_to(InventoryOperation.objects.filter(token=token).first(), actor, kind)
+    if existing and existing.fingerprint != fingerprint:
+        # A browser draft or a revisited form can carry an earlier token with edited values.
+        # Deriving the replacement keeps every replay of the edited input one operation.
+        token = uuid.uuid5(uuid.NAMESPACE_URL, f"{existing.token}:{fingerprint}")
+        existing = _bound_to(InventoryOperation.objects.filter(token=token).first(), actor, kind)
+    return existing, token, fingerprint
 
 
 def new_operation(token, actor, kind, fingerprint):
@@ -102,7 +109,7 @@ def add_bottles(
         "vintage_year": vintage_year,
         "price": purchase_price,
     }
-    existing, fingerprint = receipt(token, actor, "add", payload)
+    existing, token, fingerprint = receipt(token, actor, "add", payload)
     if existing:
         return existing
     if type(quantity) is not int or not 1 <= quantity <= 1000:
@@ -133,7 +140,7 @@ def add_bottles(
 
 @transaction.atomic
 def consume_bottle(*, token, actor, wine_id, bottle_id=None, location_scope="all"):
-    existing, fingerprint = receipt(
+    existing, token, fingerprint = receipt(
         token,
         actor,
         "consume",
@@ -178,7 +185,7 @@ def consume_bottle(*, token, actor, wine_id, bottle_id=None, location_scope="all
 def edit_bottle(
     *, token, actor, bottle_id, version, location_id, vintage_kind, vintage_year, purchase_price
 ):
-    existing, fingerprint = receipt(
+    existing, token, fingerprint = receipt(
         token,
         actor,
         "edit",
@@ -226,7 +233,7 @@ def edit_bottle(
 
 @transaction.atomic
 def remove_bottle(*, token, actor, bottle_id, version, reason, location_scope="all"):
-    existing, fingerprint = receipt(
+    existing, token, fingerprint = receipt(
         token,
         actor,
         "remove",
@@ -270,7 +277,7 @@ def remove_bottle(*, token, actor, bottle_id, version, reason, location_scope="a
 
 @transaction.atomic
 def append_review(*, token, actor, wine_id, date, score, notes):
-    existing, fingerprint = receipt(
+    existing, token, fingerprint = receipt(
         token,
         actor,
         "review",
@@ -296,7 +303,7 @@ def append_review(*, token, actor, wine_id, date, score, notes):
 
 @transaction.atomic
 def retire_location(*, token, actor, location_id, action, target_id=None):
-    existing, fingerprint = receipt(
+    existing, token, fingerprint = receipt(
         token,
         actor,
         "location",
