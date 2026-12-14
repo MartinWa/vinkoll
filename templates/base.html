@@ -13,7 +13,7 @@
 </head>
 <body hx-history="false">
   <header class="site-header">
-    <a class="brand" href="{% url 'cellar' %}"><span class="brand-mark" aria-hidden="true">V</span>Vinkoll</a>
+    <a class="brand" href="{% url 'cellar' %}"><span>Vin</span>koll</a>
     {% if user.is_authenticated %}
     <nav aria-label="{% translate 'Main navigation' %}">
       <a href="{% url 'cellar' %}" {% if request.resolver_match.url_name == 'cellar' %}aria-current="page"{% endif %}>{% translate 'Cellar' %}</a>
