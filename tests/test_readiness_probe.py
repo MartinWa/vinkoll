@@ -9,16 +9,80 @@ from tools import check_production, healthcheck
 def clean_environment(monkeypatch):
     monkeypatch.delenv("VINKOLL_PORT", raising=False)
     monkeypatch.delenv("VINKOLL_ALLOWED_HOSTS", raising=False)
+    monkeypatch.delenv("VINKOLL_TRUSTED_PROXY", raising=False)
     monkeypatch.delenv("TIMEOUT_SCALE", raising=False)
 
 
 def test_the_probe_targets_the_application_health_path(monkeypatch):
     monkeypatch.setenv("VINKOLL_PORT", "8123")
-    assert healthcheck.target_url() == "http://127.0.0.1:8123/healthz/"
+    assert healthcheck.target_url(healthcheck.READY_PATH) == "http://127.0.0.1:8123/healthz/"
 
 
 def test_the_listener_default_matches_the_container():
-    assert healthcheck.target_url() == "http://127.0.0.1:8000/healthz/"
+    assert healthcheck.target_url(healthcheck.LOGIN_PATH) == (
+        "http://127.0.0.1:8000/accounts/login/"
+    )
+
+
+def test_the_probe_checks_readiness_and_the_proxy_scheme(monkeypatch):
+    seen = []
+
+    def answering(path):
+        seen.append(path)
+        return 200
+
+    monkeypatch.setattr(healthcheck, "probe", answering)
+
+    assert healthcheck.main() == 0
+    assert seen == [healthcheck.READY_PATH, healthcheck.LOGIN_PATH]
+
+
+def test_a_redirected_login_page_fails_the_probe(monkeypatch, capsys):
+    monkeypatch.setattr(
+        healthcheck, "probe", lambda path: 200 if path == healthcheck.READY_PATH else 301
+    )
+
+    assert healthcheck.main() == 1
+    assert "301" in capsys.readouterr().err
+
+
+def test_a_pinned_proxy_expects_the_scheme_redirect(monkeypatch):
+    # Waitress drops the header from an untrusted loopback peer, so the redirect is right.
+    monkeypatch.setenv("VINKOLL_TRUSTED_PROXY", "172.18.0.2")
+
+    assert healthcheck.expectations() == (
+        (healthcheck.READY_PATH, (200,)),
+        (healthcheck.LOGIN_PATH, (200, 301)),
+    )
+
+
+def test_the_probe_sends_the_scheme_header(monkeypatch):
+    sent = {}
+
+    class Response:
+        status = 200
+
+        def read(self):
+            return b""
+
+    class Connection:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def request(self, method, path, headers=None):
+            sent.update(headers)
+
+        def getresponse(self):
+            return Response()
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(healthcheck.http.client, "HTTPConnection", Connection)
+    monkeypatch.setenv("VINKOLL_ALLOWED_HOSTS", "wine.example.invalid")
+
+    assert healthcheck.probe(healthcheck.LOGIN_PATH) == 200
+    assert sent == {"Host": "wine.example.invalid", "X-Forwarded-Proto": "https"}
 
 
 @pytest.mark.parametrize(

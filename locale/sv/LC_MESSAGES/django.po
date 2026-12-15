@@ -209,8 +209,8 @@ msgstr "Logga in"
 msgid "Your wines, together in one cellar."
 msgstr "Dina viner, samlade i en källare."
 
-msgid "Too many sign-in attempts. Please try again in 15 minutes."
-msgstr "För många inloggningsförsök. Försök igen om 15 minuter."
+msgid "Too many sign-in attempts. Please try again shortly."
+msgstr "För många inloggningsförsök. Försök igen om en stund."
 
 msgid "Change password"
 msgstr "Byt lösenord"

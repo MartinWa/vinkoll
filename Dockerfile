@@ -74,5 +74,5 @@ RUN VINKOLL_SECRET_KEY=synthetic-build-only-key-never-use-for-runtime-0000000000
 USER 1000:1000
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s \
-    CMD python -c "import urllib.request; r=urllib.request.Request('http://127.0.0.1:8000/healthz/', headers={'Host': __import__('os').environ['VINKOLL_ALLOWED_HOSTS'].split(',')[0]}); urllib.request.urlopen(r, timeout=3)"
+    CMD ["python", "-m", "tools.healthcheck"]
 CMD ["python", "-m", "vinkoll.server"]

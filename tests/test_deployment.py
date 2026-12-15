@@ -50,7 +50,34 @@ def test_the_image_runs_unprivileged_and_publishes_a_healthcheck():
 
     assert "USER 1000:1000" in production
     assert "HEALTHCHECK" in production
-    assert "healthz" in production
+    assert 'CMD ["python", "-m", "tools.healthcheck"]' in production
+
+
+def test_an_unpinned_proxy_may_only_assert_the_scheme(monkeypatch):
+    monkeypatch.delenv("VINKOLL_TRUSTED_PROXY", raising=False)
+
+    assert server.proxy_trust() == ("*", {"x-forwarded-proto"})
+
+
+def test_a_pinned_proxy_may_also_name_the_client(monkeypatch):
+    monkeypatch.setenv("VINKOLL_TRUSTED_PROXY", "172.18.0.2")
+
+    assert server.proxy_trust() == ("172.18.0.2", {"x-forwarded-proto", "x-forwarded-for"})
+
+
+def test_a_trusted_proxy_that_names_nobody_is_refused(monkeypatch):
+    # Waitress compares the peer address as text, so "caddy" would trust nobody and every
+    # page would redirect.
+    monkeypatch.setenv("VINKOLL_TRUSTED_PROXY", "caddy")
+
+    with pytest.raises(RuntimeError, match="VINKOLL_TRUSTED_PROXY"):
+        server.proxy_trust()
+
+
+def test_a_trusted_proxy_is_written_the_way_the_peer_is_reported(monkeypatch):
+    monkeypatch.setenv("VINKOLL_TRUSTED_PROXY", "2001:0db8:0000:0000:0000:0000:0000:0001")
+
+    assert server.proxy_trust()[0] == "2001:db8::1"
 
 
 def test_a_writable_data_directory_passes(tmp_path, monkeypatch):

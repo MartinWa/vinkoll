@@ -13,7 +13,10 @@ services:
     networks: [proxy]
     restart: unless-stopped
     read_only: true
-    tmpfs: ["/tmp:size=67108864,mode=1777"]
+    # 512 MB: one 20 MB photo is spilled to /tmp twice, by Waitress above 512 KiB and by
+    # Django's TemporaryUploadedFile above DATA_UPLOAD_MAX_MEMORY_SIZE, so two uploads
+    # arriving together need four times the upload limit.
+    tmpfs: ["/tmp:size=536870912,mode=1777"]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     logging:

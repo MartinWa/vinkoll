@@ -1,11 +1,13 @@
-"""Probe the readiness endpoint the container health check watches."""
+"""Probe what the container health check watches: readiness and the proxy scheme."""
 
 import http.client
 import os
 import sys
 
-TIMEOUT_SECONDS = 5.0
-HEALTH_PATH = "/healthz/"
+# Docker stops the check at 5 s, and both requests have to fit inside that.
+TIMEOUT_SECONDS = 2.0
+READY_PATH = "/healthz/"
+LOGIN_PATH = "/accounts/login/"
 DEFAULT_PORT = "8000"
 
 
@@ -13,8 +15,8 @@ def port():
     return os.environ.get("VINKOLL_PORT", "").strip() or DEFAULT_PORT
 
 
-def target_url():
-    return f"http://127.0.0.1:{port()}{HEALTH_PATH}"
+def target_url(path):
+    return f"http://127.0.0.1:{port()}{path}"
 
 
 def probe_host():
@@ -28,10 +30,30 @@ def probe_host():
     return hosts[0].lstrip(".")
 
 
-def probe():
+def proxy_pinned():
+    trusted = os.environ.get("VINKOLL_TRUSTED_PROXY", "").strip()
+    return bool(trusted) and trusted != "*"
+
+
+def expectations():
+    # With the whole proxy network trusted the scheme header is believed, so the login page
+    # renders here and a 301 from this loopback peer means every page redirects. A pinned
+    # proxy drops that header from other peers on purpose, so there the redirect is healthy
+    # too and only the readiness endpoint is asked for a page.
+    return (
+        (READY_PATH, (200,)),
+        (LOGIN_PATH, (200, 301) if proxy_pinned() else (200,)),
+    )
+
+
+def probe(path):
     connection = http.client.HTTPConnection("127.0.0.1", port(), timeout=TIMEOUT_SECONDS)
     try:
-        connection.request("GET", HEALTH_PATH, headers={"Host": probe_host()})
+        # The scheme header is what production trusts from the proxy. Without it every
+        # page answers a 301, which is exactly the breakage this probe has to notice.
+        connection.request(
+            "GET", path, headers={"Host": probe_host(), "X-Forwarded-Proto": "https"}
+        )
         response = connection.getresponse()
         response.read()
         return response.status
@@ -40,16 +62,20 @@ def probe():
 
 
 def main():
-    try:
-        status = probe()
-    except OSError as error:
-        print(f"healthcheck: {target_url()} failed: {error}", file=sys.stderr)
-        return 1
-    if status != 200:
-        # The endpoint answers 503 while the database cannot be read, so a non-200 here
-        # means the process is up but not able to serve its own data.
-        print(f"healthcheck: {target_url()} answered {status}", file=sys.stderr)
-        return 1
+    for path, expected in expectations():
+        try:
+            status = probe(path)
+        except OSError as error:
+            print(f"healthcheck: {target_url(path)} failed: {error}", file=sys.stderr)
+            return 1
+        if status not in expected:
+            # /healthz/ answers 503 while the database cannot be read.
+            wanted = " or ".join(str(code) for code in expected)
+            print(
+                f"healthcheck: {target_url(path)} answered {status}, expected {wanted}",
+                file=sys.stderr,
+            )
+            return 1
     return 0
 
 
