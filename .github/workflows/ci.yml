@@ -107,6 +107,8 @@ jobs:
           cp .env.example .env
           trap 'rm -f .env' EXIT
           APP_DATA_PATH="$RUNNER_TEMP/data" PROXY_NETWORK=proxy docker compose config -q
+          APP_DATA_PATH="$RUNNER_TEMP/data" PROXY_NETWORK=proxy \
+            docker compose -f compose.yaml -f compose.local-build.yaml config -q
           docker compose -f compose.development.yaml config -q
           docker compose -f compose.systembolaget.example.yaml --profile systembolaget-test config -q
 

@@ -1,5 +1,7 @@
 import os
+from pathlib import Path
 
+from django.conf import settings
 from django.core.management import call_command
 from waitress import serve
 
@@ -7,10 +9,24 @@ from tools.check_runtime import check_runtime
 from vinkoll.wsgi import application
 
 
+def verify_data_directory():
+    # An unwritable data directory would otherwise fail inside SQLite with a bare traceback.
+    probe = Path(settings.DATA_DIR) / ".write-probe"
+    try:
+        probe.write_text("", encoding="utf-8")
+        probe.unlink()
+    except OSError as exc:
+        raise RuntimeError(
+            f"{settings.DATA_DIR} is not writable: {exc}. Run the container as the UID/GID that "
+            "owns the data directory, for example `sudo chown -R 1000:1000 <APP_DATA_PATH>`."
+        ) from exc
+
+
 def main():
     check_runtime()
     if os.getuid() == 0:
         raise RuntimeError("Run Vinkoll as a non-root UID/GID.")
+    verify_data_directory()
     call_command("migrate", interactive=False)
     call_command("migrate", check=True, interactive=False)
     serve(
