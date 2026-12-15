@@ -95,13 +95,22 @@ def test_the_data_directory_is_checked_before_migrating(monkeypatch):
     assert calls.index("data") < calls.index("migrate"), calls
 
 
-def test_a_mounted_secret_file_is_read_when_the_environment_is_empty(tmp_path, monkeypatch):
+def test_a_blank_environment_secret_falls_back_to_the_file(tmp_path, monkeypatch):
     key_file = tmp_path / "secret-key"
     key_file.write_text("mounted-secret-key-value\n", encoding="utf-8")
-    monkeypatch.setenv("VINKOLL_SECRET_KEY", "")
-    monkeypatch.setenv("VINKOLL_SECRET_KEY_FILE", str(key_file))
+    monkeypatch.setenv("VINKOLL_SECRET_KEY", "   ")
+    monkeypatch.setenv("VINKOLL_SECRET_KEY_FILE", f"  {key_file}  ")
 
     assert base.read_secret("VINKOLL_SECRET_KEY") == "mounted-secret-key-value"
+
+
+def test_the_environment_secret_is_returned_verbatim(tmp_path, monkeypatch):
+    key_file = tmp_path / "secret-key"
+    key_file.write_text("from-the-file\n", encoding="utf-8")
+    monkeypatch.setenv("VINKOLL_SECRET_KEY", " padded-environment-secret ")
+    monkeypatch.setenv("VINKOLL_SECRET_KEY_FILE", str(key_file))
+
+    assert base.read_secret("VINKOLL_SECRET_KEY") == " padded-environment-secret "
 
 
 def test_a_secret_file_with_a_byte_order_mark_is_read(tmp_path, monkeypatch):
@@ -133,6 +142,16 @@ def test_an_unreadable_secret_file_is_refused(tmp_path, monkeypatch):
 def test_a_secret_file_in_another_encoding_is_refused(tmp_path, monkeypatch):
     key_file = tmp_path / "secret-key"
     key_file.write_bytes("utf-16-secret-key-value".encode("utf-16"))
+    monkeypatch.delenv("VINKOLL_SECRET_KEY", raising=False)
+    monkeypatch.setenv("VINKOLL_SECRET_KEY_FILE", str(key_file))
+
+    with pytest.raises(ImproperlyConfigured, match="VINKOLL_SECRET_KEY_FILE"):
+        base.read_secret("VINKOLL_SECRET_KEY")
+
+
+def test_a_secret_file_in_bomless_utf16_is_refused(tmp_path, monkeypatch):
+    key_file = tmp_path / "secret-key"
+    key_file.write_bytes("secret-key-value".encode("utf-16-le"))
     monkeypatch.delenv("VINKOLL_SECRET_KEY", raising=False)
     monkeypatch.setenv("VINKOLL_SECRET_KEY_FILE", str(key_file))
 

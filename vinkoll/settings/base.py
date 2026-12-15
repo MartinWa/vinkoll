@@ -11,14 +11,19 @@ def read_secret(name):
     """The environment wins; a mounted file is the fallback for Docker secrets."""
     value = os.environ.get(name, "")
     if value.strip():
+        # Returned verbatim: stripping here would silently change an existing key.
         return value
     path = os.environ.get(f"{name}_FILE", "").strip()
     if not path:
         return ""
     try:
-        return Path(path).read_text(encoding="utf-8-sig").strip()
+        value = Path(path).read_text(encoding="utf-8-sig").strip()
     except (OSError, UnicodeDecodeError) as exc:
         raise ImproperlyConfigured(f"Read {name}_FILE ({path}): {exc}") from exc
+    if "\x00" in value:
+        # A BOM-less UTF-16 file decodes as UTF-8 and would silently key the install.
+        raise ImproperlyConfigured(f"Read {name}_FILE ({path}): not UTF-8 text")
+    return value
 
 
 SECRET_KEY = read_secret("VINKOLL_SECRET_KEY")

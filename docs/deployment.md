@@ -37,9 +37,9 @@ docker pull ghcr.io/martinwa/vinkoll:latest
 Pin a version (`ghcr.io/martinwa/vinkoll:1.0.0`) or, better, a digest
 (`ghcr.io/martinwa/vinkoll@sha256:...`) in `VINKOLL_IMAGE` for an installation you
 do not want to change underneath you. The example file ships `latest` so that a
-copied `.env` runs; pin it before entering real cellar data. To run a build from a
-working copy instead, set `VINKOLL_IMAGE=vinkoll:local` in `.env` and build through
-the override:
+copied `.env` names a pullable image; pin it before entering real cellar data. To run
+a build from a working copy instead, set `VINKOLL_IMAGE=vinkoll:local` in `.env` and
+build through the override:
 
 ```sh
 docker compose -f compose.yaml -f compose.local-build.yaml build
@@ -71,6 +71,9 @@ To start a local build from a working copy instead, use the local build override
 ```sh
 docker compose -f compose.yaml -f compose.local-build.yaml up -d --build
 ```
+
+That tag exists only on this host, so there is nothing to pull for a local build;
+the override builds and starts it.
 
 Confirm the container is healthy before going further. `STATUS` reports `healthy`
 once `/healthz/` answers, and a container that cannot start states the reason in
