@@ -6,7 +6,8 @@ from .base import *  # noqa: F403
 
 if len(SECRET_KEY) < 50 or SECRET_KEY.startswith("development"):  # noqa: F405
     raise ImproperlyConfigured(
-        "Set VINKOLL_SECRET_KEY to a private random key of at least 50 chars."
+        "Set VINKOLL_SECRET_KEY or VINKOLL_SECRET_KEY_FILE to a private random key "
+        "of at least 50 chars."
     )
 ALLOWED_HOSTS = [
     x.strip() for x in os.environ.get("VINKOLL_ALLOWED_HOSTS", "").split(",") if x.strip()

@@ -2,10 +2,7 @@
 # Optional helper diagnostics: compose.systembolaget.example.yaml (standalone).
 services:
   vinkoll:
-    image: "${VINKOLL_IMAGE:?Set a tested image tag or digest}"
-    build:
-      context: .
-      target: production
+    image: "${VINKOLL_IMAGE:?Set a tested local or released image tag or digest}"
     env_file: "${VINKOLL_ENV_FILE:-.env}"
     environment:
       DJANGO_SETTINGS_MODULE: vinkoll.settings.production
