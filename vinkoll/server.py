@@ -14,11 +14,12 @@ def verify_data_directory():
     probe = Path(settings.DATA_DIR) / ".write-probe"
     try:
         probe.write_text("", encoding="utf-8")
-        probe.unlink()
+        probe.unlink(missing_ok=True)
     except OSError as exc:
         raise RuntimeError(
-            f"{settings.DATA_DIR} is not writable: {exc}. Run the container as the UID/GID that "
-            "owns the data directory, for example `sudo chown -R 1000:1000 <APP_DATA_PATH>`."
+            f"{settings.DATA_DIR} is not writable: {exc}. Check that the data volume is mounted "
+            "and owned by the UID/GID the container runs as, for example "
+            "`sudo chown -R 1000:1000 <APP_DATA_PATH>`."
         ) from exc
 
 

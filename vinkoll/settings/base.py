@@ -16,7 +16,7 @@ def read_secret(name):
     if not path:
         return ""
     try:
-        return Path(path).read_text(encoding="utf-8").strip()
+        return Path(path).read_text(encoding="utf-8-sig").strip()
     except OSError as exc:
         raise ImproperlyConfigured(f"Read {name}_FILE ({path}): {exc}") from exc
 

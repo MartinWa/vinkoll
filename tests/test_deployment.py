@@ -28,8 +28,13 @@ def test_the_production_stack_hardens_the_container():
 def test_the_production_stack_deploys_a_named_image_without_building_it():
     base_file = read("compose.yaml")
     local_build = read("compose.local-build.yaml")
+    keys = [
+        line.strip()
+        for line in base_file.splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    ]
 
-    assert "build:" not in base_file
+    assert "build:" not in keys, "building belongs in compose.local-build.yaml"
     assert '"${VINKOLL_IMAGE:?Set a tested local or released image tag or digest}"' in base_file
     assert "image: vinkoll:local" in local_build
     assert "pull_policy: build" in local_build
@@ -60,6 +65,19 @@ def test_an_unwritable_data_directory_names_the_ownership_fix(tmp_path, monkeypa
         server.verify_data_directory()
 
 
+def test_the_data_directory_is_checked_before_migrating(monkeypatch):
+    calls = []
+    monkeypatch.setattr(server, "check_runtime", lambda: calls.append("runtime"))
+    monkeypatch.setattr(server.os, "getuid", lambda: 1000)
+    monkeypatch.setattr(server, "verify_data_directory", lambda: calls.append("data"))
+    monkeypatch.setattr(server, "call_command", lambda *a, **k: calls.append("migrate"))
+    monkeypatch.setattr(server, "serve", lambda *a, **k: calls.append("serve"))
+
+    server.main()
+
+    assert calls.index("data") < calls.index("migrate"), calls
+
+
 def test_a_mounted_secret_file_is_read_when_the_environment_is_empty(tmp_path, monkeypatch):
     key_file = tmp_path / "secret-key"
     key_file.write_text("mounted-secret-key-value\n", encoding="utf-8")
@@ -67,6 +85,15 @@ def test_a_mounted_secret_file_is_read_when_the_environment_is_empty(tmp_path, m
     monkeypatch.setenv("VINKOLL_SECRET_KEY_FILE", str(key_file))
 
     assert base.read_secret("VINKOLL_SECRET_KEY") == "mounted-secret-key-value"
+
+
+def test_a_secret_file_with_a_byte_order_mark_is_read(tmp_path, monkeypatch):
+    key_file = tmp_path / "secret-key"
+    key_file.write_text("bom-secret-key-value", encoding="utf-8-sig")
+    monkeypatch.delenv("VINKOLL_SECRET_KEY", raising=False)
+    monkeypatch.setenv("VINKOLL_SECRET_KEY_FILE", str(key_file))
+
+    assert base.read_secret("VINKOLL_SECRET_KEY") == "bom-secret-key-value"
 
 
 def test_the_environment_secret_wins_over_the_file(tmp_path, monkeypatch):

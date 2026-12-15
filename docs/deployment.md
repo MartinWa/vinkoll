@@ -21,7 +21,9 @@ Copy [.env.example](../.env.example) to `.env` and configure:
 
 Generate a secret key with `python -c "import secrets; print(secrets.token_urlsafe(64))"`.
 Create the data directory and give the configured UID/GID ownership before
-starting.
+starting. `VINKOLL_SECRET_KEY_FILE` points at a file you mount yourself: the
+Compose service mounts only the data directory, so a Docker secret needs an extra
+read-only mount in an override of your own.
 
 ## Images
 
@@ -33,12 +35,17 @@ docker pull ghcr.io/martinwa/vinkoll:latest
 
 Pin a version (`ghcr.io/martinwa/vinkoll:1.0.0`) or, better, a digest
 (`ghcr.io/martinwa/vinkoll@sha256:...`) in `VINKOLL_IMAGE` for an installation you
-do not want to change underneath you. To run a build from a working copy instead,
-stack the local build override, which tags the result `vinkoll:local`:
+do not want to change underneath you. The example file ships `latest` so that a
+copied `.env` runs; pin it before entering real cellar data. To run a build from a
+working copy instead, stack the local build override, which tags the result
+`vinkoll:local`:
 
 ```sh
 docker compose -f compose.yaml -f compose.local-build.yaml build
 ```
+
+`VINKOLL_IMAGE` stays required even on that path, because the base file
+interpolates it before the override replaces the image.
 
 Each release is built from scratch, audited and published with attestations, so a
 published image carries current OS packages; rebuild locally with
