@@ -1,5 +1,5 @@
 import os
-from pathlib import Path
+import tempfile
 
 from django.conf import settings
 from django.core.management import call_command
@@ -11,15 +11,14 @@ from vinkoll.wsgi import application
 
 def verify_data_directory():
     # An unwritable data directory would otherwise fail inside SQLite with a bare traceback.
-    probe = Path(settings.DATA_DIR) / ".write-probe"
     try:
-        probe.write_text("", encoding="utf-8")
-        probe.unlink(missing_ok=True)
+        with tempfile.NamedTemporaryFile(dir=settings.DATA_DIR, prefix=".write-probe-"):
+            pass
     except OSError as exc:
         raise RuntimeError(
             f"{settings.DATA_DIR} is not writable: {exc}. Check that the data volume is mounted "
             "and owned by the UID/GID the container runs as, for example "
-            "`sudo chown -R 1000:1000 <APP_DATA_PATH>`."
+            f"`sudo chown -R {os.getuid()}:{os.getgid()} <APP_DATA_PATH>`."
         ) from exc
 
 

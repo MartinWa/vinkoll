@@ -10,14 +10,14 @@ DATA_DIR = Path(os.environ.get("VINKOLL_DATA_DIR", BASE_DIR / "data"))
 def read_secret(name):
     """The environment wins; a mounted file is the fallback for Docker secrets."""
     value = os.environ.get(name, "")
-    if value:
+    if value.strip():
         return value
-    path = os.environ.get(f"{name}_FILE", "")
+    path = os.environ.get(f"{name}_FILE", "").strip()
     if not path:
         return ""
     try:
         return Path(path).read_text(encoding="utf-8-sig").strip()
-    except OSError as exc:
+    except (OSError, UnicodeDecodeError) as exc:
         raise ImproperlyConfigured(f"Read {name}_FILE ({path}): {exc}") from exc
 
 

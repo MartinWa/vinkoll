@@ -1,5 +1,6 @@
 """The deployment contract: Compose hardening, the shipped image and startup probes."""
 
+import os
 from pathlib import Path
 
 import pytest
@@ -34,7 +35,9 @@ def test_the_production_stack_deploys_a_named_image_without_building_it():
         if line.strip() and not line.lstrip().startswith("#")
     ]
 
-    assert "build:" not in keys, "building belongs in compose.local-build.yaml"
+    assert not any(line.startswith("build:") for line in keys), (
+        "building belongs in compose.local-build.yaml"
+    )
     assert '"${VINKOLL_IMAGE:?Set a tested local or released image tag or digest}"' in base_file
     assert "image: vinkoll:local" in local_build
     assert "pull_policy: build" in local_build
@@ -61,8 +64,22 @@ def test_a_writable_data_directory_passes(tmp_path, monkeypatch):
 def test_an_unwritable_data_directory_names_the_ownership_fix(tmp_path, monkeypatch):
     monkeypatch.setattr(server.settings, "DATA_DIR", tmp_path / "missing")
 
-    with pytest.raises(RuntimeError, match="chown -R 1000:1000"):
+    with pytest.raises(RuntimeError, match=f"chown -R {os.getuid()}:{os.getgid()}"):
         server.verify_data_directory()
+
+
+def test_a_read_only_data_directory_is_refused(tmp_path, monkeypatch):
+    read_only = tmp_path / "read-only"
+    read_only.mkdir()
+    read_only.chmod(0o555)
+    monkeypatch.setattr(server.settings, "DATA_DIR", read_only)
+    try:
+        if os.access(read_only, os.W_OK):
+            pytest.skip("root ignores directory permissions")
+        with pytest.raises(RuntimeError, match="is not writable"):
+            server.verify_data_directory()
+    finally:
+        read_only.chmod(0o755)
 
 
 def test_the_data_directory_is_checked_before_migrating(monkeypatch):
@@ -81,7 +98,7 @@ def test_the_data_directory_is_checked_before_migrating(monkeypatch):
 def test_a_mounted_secret_file_is_read_when_the_environment_is_empty(tmp_path, monkeypatch):
     key_file = tmp_path / "secret-key"
     key_file.write_text("mounted-secret-key-value\n", encoding="utf-8")
-    monkeypatch.delenv("VINKOLL_SECRET_KEY", raising=False)
+    monkeypatch.setenv("VINKOLL_SECRET_KEY", "")
     monkeypatch.setenv("VINKOLL_SECRET_KEY_FILE", str(key_file))
 
     assert base.read_secret("VINKOLL_SECRET_KEY") == "mounted-secret-key-value"
@@ -108,6 +125,16 @@ def test_the_environment_secret_wins_over_the_file(tmp_path, monkeypatch):
 def test_an_unreadable_secret_file_is_refused(tmp_path, monkeypatch):
     monkeypatch.delenv("VINKOLL_SECRET_KEY", raising=False)
     monkeypatch.setenv("VINKOLL_SECRET_KEY_FILE", str(tmp_path / "absent"))
+
+    with pytest.raises(ImproperlyConfigured, match="VINKOLL_SECRET_KEY_FILE"):
+        base.read_secret("VINKOLL_SECRET_KEY")
+
+
+def test_a_secret_file_in_another_encoding_is_refused(tmp_path, monkeypatch):
+    key_file = tmp_path / "secret-key"
+    key_file.write_bytes("utf-16-secret-key-value".encode("utf-16"))
+    monkeypatch.delenv("VINKOLL_SECRET_KEY", raising=False)
+    monkeypatch.setenv("VINKOLL_SECRET_KEY_FILE", str(key_file))
 
     with pytest.raises(ImproperlyConfigured, match="VINKOLL_SECRET_KEY_FILE"):
         base.read_secret("VINKOLL_SECRET_KEY")
