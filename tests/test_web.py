@@ -45,6 +45,13 @@ def test_the_footer_reports_the_version_and_the_repository(client, actor):
     assert f">{app_version()}</a>" in content
     assert f'href="{REPOSITORY_URL}"' in content
 
+    client.logout()
+    anonymous = client.get("/accounts/login/").content.decode()
+
+    # The version stays behind the login screen; the repository link does not.
+    assert f'href="{REPOSITORY_URL}"' in anonymous
+    assert app_version() not in anonymous
+
 
 def test_health_is_minimal_and_media_is_not_public(client):
     assert client.get("/healthz/").json() == {"status": "ok"}
