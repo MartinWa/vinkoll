@@ -48,7 +48,7 @@ def private_media(settings, tmp_path):
     return settings.MEDIA_ROOT
 
 
-IMAGE_URL = "https://product-cdn.systembolaget.se/productimages/900001/900001_800.jpg"
+IMAGE_URL = "https://product-cdn.systembolaget.se/productimages/900001/900001_800.png"
 IMPORT_FORM = {
     "article_number": "9900101",
     "name": "Synthetic Estate",

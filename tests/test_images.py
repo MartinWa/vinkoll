@@ -56,6 +56,28 @@ def test_supported_phone_formats_are_decoded_and_normalized(format):
             assert decoded.format == "WEBP" and not decoded.getexif()
 
 
+def cut_out(size):
+    source = Image.new("P", size, 0)
+    source.putpalette([0, 0, 0, 130, 70, 80] + [0, 0, 0] * 254)
+    source.paste(1, (size[0] // 4, size[1] // 4, size[0] * 3 // 4, size[1] * 3 // 4))
+    output = io.BytesIO()
+    source.save(output, "PNG", transparency=0)
+    return SimpleUploadedFile("cut-out.png", output.getvalue(), content_type="image/png")
+
+
+def test_transparency_survives_the_display_derivatives():
+    prepared = prepare_image(cut_out((800, 1200)))
+    with Image.open(io.BytesIO(prepared.display)) as display:
+        rgba = display.convert("RGBA")
+        assert rgba.size == (800, 1200)
+        assert rgba.getpixel((0, 0))[3] == 0 and rgba.getpixel((400, 600))[3] == 255
+    with Image.open(io.BytesIO(prepared.thumbnail)) as thumbnail:
+        rgba = thumbnail.convert("RGBA")
+        assert rgba.size == (320, 480)
+        assert rgba.getchannel("A").getextrema()[0] < 32
+        assert rgba.getpixel((160, 240))[3] == 255
+
+
 def test_orientation_thumbnail_limits_and_metadata_privacy():
     prepared = prepare_image(photo(size=(2000, 1000), orientation=6))
     assert (prepared.width, prepared.height) == (1000, 2000)
