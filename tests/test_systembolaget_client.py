@@ -138,7 +138,7 @@ def test_product_needs_an_exact_number_and_is_cached(monkeypatch):
     assert detail.article_number == "9900101"
     assert detail.volume_ml == 750
     assert detail.image_url == (
-        "https://product-cdn.systembolaget.se/productimages/900001/900001_800.jpg"
+        "https://product-cdn.systembolaget.se/productimages/900001/900001_800.png"
     )
     assert client.product("9900101") is detail
     assert len(calls) == 1
@@ -152,13 +152,13 @@ def test_product_needs_an_exact_number_and_is_cached(monkeypatch):
 def test_image_urls_use_the_sized_variant_and_are_optional(monkeypatch):
     install(monkeypatch, search_handler)
     assert [item.image_url for item in client.search("99001").products] == [
-        "https://product-cdn.systembolaget.se/productimages/900001/900001_800.jpg",
+        "https://product-cdn.systembolaget.se/productimages/900001/900001_800.png",
         "",
     ]
 
 
 def test_product_image_downloads_only_from_the_provider_host(monkeypatch):
-    url = "https://product-cdn.systembolaget.se/productimages/900001/900001_800.jpg"
+    url = "https://product-cdn.systembolaget.se/productimages/900001/900001_800.png"
     calls = install(monkeypatch, lambda request: (200, b"synthetic-image-bytes"))
     assert client.product_image(url) == b"synthetic-image-bytes"
     assert calls[0].full_url == url
@@ -167,10 +167,10 @@ def test_product_image_downloads_only_from_the_provider_host(monkeypatch):
 @pytest.mark.parametrize(
     "url",
     [
-        "http://product-cdn.systembolaget.se/productimages/900001/900001_800.jpg",
-        "https://example.test/productimages/900001/900001_800.jpg",
-        "https://product-cdn.systembolaget.se.example.test/900001_800.jpg",
-        "https://product-cdn.systembolaget.se:8443/productimages/900001/900001_800.jpg",
+        "http://product-cdn.systembolaget.se/productimages/900001/900001_800.png",
+        "https://example.test/productimages/900001/900001_800.png",
+        "https://product-cdn.systembolaget.se.example.test/900001_800.png",
+        "https://product-cdn.systembolaget.se:8443/productimages/900001/900001_800.png",
         "https://user@product-cdn.systembolaget.se/900001.jpg",  # hygiene: allow
         "",
     ],
@@ -187,7 +187,7 @@ def test_a_missing_image_is_an_outage_not_an_empty_image(monkeypatch):
     install(monkeypatch, lambda request: (404, b""))
     with pytest.raises(client.ProviderError) as error:
         client.product_image(
-            "https://product-cdn.systembolaget.se/productimages/900001/900001_800.jpg"
+            "https://product-cdn.systembolaget.se/productimages/900001/900001_800.png"
         )
     assert error.value.reason == "unavailable"
 
@@ -285,7 +285,7 @@ def test_store_search_parses_and_caches_results(monkeypatch):
 
 def test_product_thumbnail_fetches_small_variant_and_caches(monkeypatch):
     client._image_urls.clear()
-    client._image_urls["9900101"] = "https://product-cdn.systembolaget.se/productimages/1/1_800.jpg"
+    client._image_urls["9900101"] = "https://product-cdn.systembolaget.se/productimages/1/1_800.png"
     calls = install(monkeypatch, lambda request: (200, b"thumb-png"))
     first = client.product_thumbnail("9900101")
     second = client.product_thumbnail("9900101")
@@ -298,7 +298,7 @@ def test_product_thumbnail_fetches_small_variant_and_caches(monkeypatch):
 
 def test_product_thumbnail_caches_cdn_failures_briefly(monkeypatch):
     client._image_urls.clear()
-    client._image_urls["9900102"] = "https://product-cdn.systembolaget.se/productimages/2/2_800.jpg"
+    client._image_urls["9900102"] = "https://product-cdn.systembolaget.se/productimages/2/2_800.png"
     calls = install(monkeypatch, lambda request: (503, b""))
     assert client.product_thumbnail("9900102") is None
     assert client.product_thumbnail("9900102") is None

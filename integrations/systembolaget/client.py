@@ -21,8 +21,8 @@ USER_AGENT = "Vinkoll/0.1"
 TIMEOUT = 8
 MAX_BYTES = 4 * 1024 * 1024
 # The image host answers the bare address from a product's ``images`` list with 404, so the
-# size and file type must be part of the address.
-IMAGE_VARIANT = "_800.jpg"
+# size and file type must be part of the address. PNG keeps the cut-out background.
+IMAGE_VARIANT = "_800.png"
 IMAGE_THUMB_VARIANT = "_200.png"
 IMAGE_HOST = "product-cdn.systembolaget.se"
 PAGE_SIZE = 10
