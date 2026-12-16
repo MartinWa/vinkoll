@@ -10,7 +10,7 @@ from django.db import OperationalError
 from django.test import Client
 from django.utils import timezone
 
-from cellar.forms import LocationForm, WineForm
+from cellar.forms import ImportWineForm, LocationForm, WineForm
 from cellar.models import Bottle, InventoryEvent, InventoryOperation, Location, Wine
 from cellar.services import add_bottles, append_review, edit_bottle, retire_location
 from core.models import LoginAttempt
@@ -346,6 +346,55 @@ def test_profile_edit_preserves_concurrent_archive(wine):
     form.save()
     wine.refresh_from_db()
     assert wine.archived and wine.name == "Edited"
+
+
+def test_the_profile_form_edits_the_provider_tasting_data(wine):
+    form = WineForm(
+        {
+            "name": "Example Red",
+            "wine_type": wine.Type.RED,
+            "volume_ml": 750,
+            "taste_group": "Mjukt & Bärigt",
+            "packaging": "Flaska",
+            "colour": "Röd färg.",
+            "aroma": "Bärig doft.",
+            "taste": "Bärig smak.",
+            "serving": "Serveras vid cirka 16°C.",
+            "alcohol_percentage": "13.5",
+            "sugar_g_per_100ml": "0.7",
+            "taste_clock_body": 5,
+            "taste_clock_roughness": 5,
+            "taste_clock_fruitacid": "",
+        },
+        instance=wine,
+    )
+    assert form.is_valid(), form.errors
+    form.save()
+    wine.refresh_from_db()
+    assert wine.aroma == "Bärig doft." and wine.taste_group == "Mjukt & Bärigt"
+    assert wine.colour == "Röd färg." and wine.packaging == "Flaska"
+    assert str(wine.alcohol_percentage) == "13.5" and str(wine.sugar_g_per_100ml) == "0.7"
+    # A blank scale was never recorded, so it is absent rather than zero.
+    assert wine.taste_clocks == {"body": 5, "roughness": 5}
+
+
+@pytest.mark.parametrize("value", [13, -1])
+def test_a_taste_scale_outside_its_range_is_rejected(wine, value):
+    form = WineForm(
+        {
+            "name": "Example Red",
+            "wine_type": wine.Type.RED,
+            "volume_ml": 750,
+            "taste_clock_body": value,
+        },
+        instance=wine,
+    )
+    assert not form.is_valid() and "taste_clock_body" in form.errors
+
+
+def test_the_import_form_leaves_the_tasting_profile_to_the_provider():
+    form = ImportWineForm()
+    assert "aroma" not in form.fields and form.taste_clock_fields() == []
 
 
 @pytest.mark.parametrize("archived", [True, False])

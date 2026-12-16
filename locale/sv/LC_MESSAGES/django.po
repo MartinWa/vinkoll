@@ -832,3 +832,6 @@ msgstr "Rökighet"
 
 msgid "From Systembolaget"
 msgstr "Från Systembolaget"
+
+msgid "Filled in by the import. Correct anything the bottle or the shelf disagrees with."
+msgstr "Ifyllt av importen. Rätta det som flaskan eller hyllan säger emot."

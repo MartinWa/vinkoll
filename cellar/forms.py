@@ -9,6 +9,30 @@ from core.models import CellarSettings
 
 from .models import Bottle, InventoryEvent, Location, Review, Wine
 
+PROFILE_FIELDS = [
+    "name",
+    "producer",
+    "wine_type",
+    "country",
+    "region",
+    "grapes_text",
+    "volume_ml",
+    "article_number",
+    "notes",
+    "photo",
+    "remove_photo",
+]
+TASTING_FIELDS = [
+    "taste_group",
+    "packaging",
+    "colour",
+    "aroma",
+    "taste",
+    "serving",
+    "alcohol_percentage",
+    "sugar_g_per_100ml",
+]
+
 
 class WineForm(forms.ModelForm):
     photo = forms.FileField(
@@ -26,27 +50,36 @@ class WineForm(forms.ModelForm):
     grapes_text = forms.CharField(
         label=_("Grapes (comma-separated)"), required=False, max_length=1000
     )
+    # An import fills the tasting profile first; this form is where the household corrects it.
+    with_taste_clocks = True
 
     class Meta:
         model = Wine
-        fields = [
-            "name",
-            "producer",
-            "wine_type",
-            "country",
-            "region",
-            "grapes_text",
-            "volume_ml",
-            "article_number",
-            "notes",
-            "photo",
-            "remove_photo",
-        ]
-        widgets = {"notes": forms.Textarea(attrs={"rows": 4})}
+        fields = PROFILE_FIELDS + TASTING_FIELDS
+        widgets = {
+            "notes": forms.Textarea(attrs={"rows": 4}),
+            "taste": forms.Textarea(attrs={"rows": 3}),
+            "aroma": forms.Textarea(attrs={"rows": 3}),
+            "serving": forms.Textarea(attrs={"rows": 2}),
+        }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["grapes_text"].initial = ", ".join(self.instance.grapes)
+        if self.with_taste_clocks:
+            stored = self.instance.taste_clocks or {}
+            for key, label in Wine.TASTE_CLOCK_LABELS.items():
+                self.fields[f"taste_clock_{key}"] = forms.IntegerField(
+                    label=label, required=False, min_value=0, max_value=12, initial=stored.get(key)
+                )
+
+    def taste_clock_fields(self):
+        """The taste scales in the provider's order, for the template to loop over."""
+        return [
+            self[f"taste_clock_{key}"]
+            for key in Wine.TASTE_CLOCK_LABELS
+            if f"taste_clock_{key}" in self.fields
+        ]
 
     def clean_article_number(self):
         return self.cleaned_data["article_number"] or None
@@ -61,6 +94,13 @@ class WineForm(forms.ModelForm):
         self.instance.grapes = [
             value.strip() for value in self.cleaned_data["grapes_text"].split(",") if value.strip()
         ]
+        if self.with_taste_clocks:
+            # A blank scale was never recorded, so it is absent rather than zero.
+            self.instance.taste_clocks = {
+                key: self.cleaned_data[f"taste_clock_{key}"]
+                for key in Wine.TASTE_CLOCK_LABELS
+                if self.cleaned_data.get(f"taste_clock_{key}") is not None
+            }
         instance = super().save(commit=False)
         if commit:
             if instance.pk:
@@ -70,6 +110,8 @@ class WineForm(forms.ModelForm):
                     for field in self.Meta.fields
                     if field not in {"grapes_text", "photo", "remove_photo"}
                 ] + ["grapes"]
+                if self.with_taste_clocks:
+                    fields.append("taste_clocks")
                 instance.save(update_fields=fields)
             else:
                 instance.save()
@@ -80,6 +122,11 @@ class ImportWineForm(WineForm):
     """An imported profile keeps the provider's article number; everything else is editable."""
 
     article_number = forms.CharField(widget=forms.HiddenInput)
+    # The import fills the tasting profile wholesale, so these fields are not on its form.
+    with_taste_clocks = False
+
+    class Meta(WineForm.Meta):
+        fields = PROFILE_FIELDS
 
 
 class BottleFieldsForm(forms.Form):

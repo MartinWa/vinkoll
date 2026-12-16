@@ -105,6 +105,65 @@
         </div>
       </div>
     </div>
+
+    {% if form.taste_group %}
+    <div class="tasting-editor">
+      <fieldset>
+        <legend>{% translate 'From Systembolaget' %}</legend>
+        <span class="helptext">{% translate 'Filled in by the import. Correct anything the bottle or the shelf disagrees with.' %}</span>
+        <div class="form-grid">
+          <div class="field-cell">
+            {{ form.taste_group.errors }}
+            {{ form.taste_group.label_tag }}
+            {{ form.taste_group }}
+          </div>
+          <div class="field-cell">
+            {{ form.packaging.errors }}
+            {{ form.packaging.label_tag }}
+            {{ form.packaging }}
+          </div>
+          <div class="field-cell">
+            {{ form.alcohol_percentage.errors }}
+            {{ form.alcohol_percentage.label_tag }}
+            {{ form.alcohol_percentage }}
+          </div>
+          <div class="field-cell">
+            {{ form.sugar_g_per_100ml.errors }}
+            {{ form.sugar_g_per_100ml.label_tag }}
+            {{ form.sugar_g_per_100ml }}
+          </div>
+          <div class="field-cell span-2">
+            {{ form.colour.errors }}
+            {{ form.colour.label_tag }}
+            {{ form.colour }}
+          </div>
+          <div class="field-cell span-2">
+            {{ form.aroma.errors }}
+            {{ form.aroma.label_tag }}
+            {{ form.aroma }}
+          </div>
+          <div class="field-cell span-2">
+            {{ form.taste.errors }}
+            {{ form.taste.label_tag }}
+            {{ form.taste }}
+          </div>
+          <div class="field-cell span-2">
+            {{ form.serving.errors }}
+            {{ form.serving.label_tag }}
+            {{ form.serving }}
+          </div>
+          {% for field in form.taste_clock_fields %}
+          <div class="field-cell">
+            {{ field.errors }}
+            {{ field.label_tag }}
+            {{ field }}
+          </div>
+          {% endfor %}
+        </div>
+      </fieldset>
+    </div>
+    {% endif %}
+
     {% else %}
     <div class="form-grid">
       {% for field in form.visible_fields %}

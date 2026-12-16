@@ -51,8 +51,8 @@ class Wine(models.Model):
     )
     retail_price_source = models.CharField(max_length=100, blank=True)
     retail_price_retrieved_at = models.DateTimeField(null=True, blank=True)
-    # Provider tasting data, set by an import and never edited on the profile form: it is
-    # what Systembolaget says about the product, not what the household records about a bottle.
+    # Provider tasting data: an import fills it in, and the profile form lets the household
+    # correct it, since the provider is sometimes wrong or incomplete.
     alcohol_percentage = models.DecimalField(
         _("Alcohol (% vol.)"), max_digits=4, decimal_places=1, null=True, blank=True
     )
