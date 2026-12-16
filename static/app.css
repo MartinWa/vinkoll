@@ -152,7 +152,7 @@ main {
   width: 100%;
   max-width: 1180px;
   margin: 0 auto;
-  padding: 20px 20px 88px;
+  padding: 20px 20px 24px;
 }
 
 h1, h2, h3 { line-height: 1.25; font-weight: 650; margin: 0; }
@@ -443,11 +443,12 @@ p { margin: 8px 0; }
 .card-actions form button { width: 100%; }
 
 .floating-add {
-  position: fixed;
-  right: max(20px, calc((100vw - 1180px) / 2));
+  position: sticky;
   bottom: 24px;
   z-index: 25;
-  display: inline-flex;
+  display: flex;
+  width: fit-content;
+  margin-left: auto;
   align-items: center;
   gap: 8px;
   min-height: 44px;
@@ -1182,7 +1183,7 @@ textarea { resize: vertical; min-height: 82px; }
   .site-header { flex-direction: column; align-items: flex-start; padding: 10px 14px; gap: 8px; }
   nav { width: 100%; justify-content: space-between; gap: 2px; }
   nav a { padding: 6px 8px; font-size: 13px; }
-  main { padding: 14px 12px 84px; }
+  main { padding: 14px 12px 24px; }
   .card-grid { grid-template-columns: 1fr; gap: 12px; }
   .form-panel { padding: 16px 14px 18px; }
   .form-grid { grid-template-columns: 1fr; }
@@ -1198,5 +1199,5 @@ textarea { resize: vertical; min-height: 82px; }
   .list-toolbar { position: relative; }
   .filter-popover { position: static; }
   .filter-menu { left: 0; right: 0; min-width: 0; }
-  .floating-add { right: 14px; bottom: 18px; }
+  .floating-add { bottom: 18px; }
 }
