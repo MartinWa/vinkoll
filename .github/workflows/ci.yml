@@ -143,20 +143,10 @@ jobs:
             --output-file "$RUNNER_TEMP/audit-requirements.txt" > /dev/null
           uvx --python 3.14 --from pip-audit==2.10.1 pip-audit --disable-pip --strict \
             --progress-spinner off -r "$RUNNER_TEMP/audit-requirements.txt"
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Build production image without publishing
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          target: production
-          load: true
-          push: false
-          provenance: false
-          tags: vinkoll:ci
-          # Built uncached like a release, so the audit below never reads a stale apt layer.
-          no-cache: true
-          github-token: ""
+        # Plain docker build: uncached like a release, so the audit below never reads a
+        # stale apt layer, and no BuildKit builder container is pulled to run it.
+        run: docker build --no-cache --target production --tag vinkoll:ci .
       - name: Verify non-root startup, automatic migrations and HTTP serving
         run: |
           docker run --rm --network none --read-only --cap-drop ALL \
