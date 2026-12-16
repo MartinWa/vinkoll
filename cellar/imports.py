@@ -87,20 +87,47 @@ def initial(product):
         "name": product.name,
         "producer": product.producer,
         "wine_type": WINE_TYPES.get(product.type, Wine.Type.OTHER),
+        "country": product.country,
+        "region": product.origin,
         "grapes_text": ", ".join(product.grapes),
         "volume_ml": product.volume_ml or 750,
     }
 
 
 def apply_provider_fields(wine, product):
-    """Retail price is provider data; the price paid stays a per-bottle field."""
+    """What the provider says about the product; the price paid stays a per-bottle field."""
     if product is None:
         return wine
     wine.retail_price = product.price
     wine.retail_price_source = "Systembolaget"
     wine.retail_price_retrieved_at = timezone.now()
     wine.short_article_number = product.short_number
+    wine.alcohol_percentage = product.alcohol
+    wine.taste_group = product.taste_group[:100]
+    wine.packaging = product.packaging[:100]
+    wine.colour = product.colour[:200]
+    wine.taste = product.taste
+    wine.serving = product.serving
+    wine.sugar_g_per_100ml = product.sugar_g_per_100ml
+    wine.taste_clocks = dict(product.taste_clocks)
+    wine.is_organic = product.is_organic
+    wine.is_discontinued = product.is_discontinued
     return wine
+
+
+def save_product_aroma(wine, product):
+    """The aroma sentence, which needs one page read. A failure leaves it empty."""
+    if product is None:
+        return
+    try:
+        aroma = client.product_aroma(product.article_number)
+    except Exception:
+        # The profile is already saved; an optional field must never undo that.
+        logger.exception("Could not read the aroma for wine %s", wine.pk)
+        return
+    if aroma:
+        Wine.objects.filter(pk=wine.pk).update(aroma=aroma)
+        wine.aroma = aroma
 
 
 def save_product_image(wine, product):

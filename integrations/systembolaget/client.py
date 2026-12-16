@@ -21,8 +21,9 @@ USER_AGENT = "Vinkoll/0.1"
 TIMEOUT = 8
 MAX_BYTES = 4 * 1024 * 1024
 # The image host answers the bare address from a product's ``images`` list with 404, so the
-# size and file type must be part of the address. PNG keeps the cut-out background.
-IMAGE_VARIANT = "_800.png"
+# size and file type must be part of the address. WebP keeps the cut-out background the jpg
+# variant flattens onto white, and is a sixth of the png size.
+IMAGE_VARIANT = "_800.webp"
 IMAGE_THUMB_VARIANT = "_200.png"
 IMAGE_HOST = "product-cdn.systembolaget.se"
 PAGE_SIZE = 10
@@ -41,6 +42,9 @@ CACHE_LIMIT = 128
 
 _CHUNK = re.compile(rb'src="(/_next/static/chunks/[^"?]+\.js)"')
 _CREDENTIAL = re.compile(rb'NEXT_PUBLIC_API_KEY_APIM:"([^"\s]+)"')
+_PAGE_PAYLOAD = re.compile(
+    rb'<script id="__NEXT_DATA__" type="application/json">(.*?)</script>', re.S
+)
 _PRODUCT_LINK = re.compile(
     r"^https?://(?:www\.)?systembolaget\.se/produkt/[^/?#]+/(\d{1,20})/?(?:[?#].*)?$"
 )
@@ -74,6 +78,18 @@ class Product:
     grapes: tuple[str, ...]
     price: Decimal | None
     image_url: str = ""
+    country: str = ""
+    origin: str = ""
+    taste_group: str = ""
+    packaging: str = ""
+    colour: str = ""
+    taste: str = ""
+    serving: str = ""
+    alcohol: Decimal | None = None
+    sugar_g_per_100ml: Decimal | None = None
+    taste_clocks: tuple[tuple[str, int], ...] = ()
+    is_organic: bool = False
+    is_discontinued: bool = False
 
 
 @dataclass(frozen=True)
@@ -288,7 +304,35 @@ def _product(row):
         grapes=tuple(_text(grape) for grape in row.get("grapes") or ()),
         price=_decimal(row.get("price")),
         image_url=image_url,
+        country=_text(row.get("country")),
+        origin=_text(row.get("originLevel1")),
+        taste_group=_text(row.get("categoryLevel3")),
+        packaging=_text(row.get("bottleText")),
+        colour=_text(row.get("color")),
+        taste=_text(row.get("taste")),
+        serving=_text(row.get("usage")),
+        alcohol=_decimal(row.get("alcoholPercentage")),
+        sugar_g_per_100ml=_decimal(row.get("sugarContentGramPer100ml")),
+        taste_clocks=_taste_clocks(row),
+        is_organic=row.get("isOrganic") is True,
+        is_discontinued=row.get("isDiscontinued") is True,
     )
+
+
+def _taste_clocks(row):
+    """The presented taste scales, in the provider's own order and naming."""
+    clocks = row.get("tasteClocks")
+    if not isinstance(clocks, list):
+        return ()
+    found = []
+    for clock in clocks:
+        if not isinstance(clock, dict):
+            continue
+        key = _text(clock.get("key")).removeprefix("TasteClock").lower()
+        value = _number(clock.get("value"))
+        if key and value is not None:
+            found.append((key, value))
+    return tuple(found)
 
 
 def _image_url(row):
@@ -309,6 +353,48 @@ def product_image(url):
     if status != 200 or not body:
         raise ProviderError("unavailable")
     return body
+
+
+def product_aroma(article_number):
+    """The aroma sentence, which only the product page carries. Empty when unavailable."""
+    number = _text(article_number)
+    if not number.isascii() or not number.isdecimal():
+        return ""
+    try:
+        status, body = request(f"{WEBSITE}/produkt/vin/{number}/")
+    except ProviderError:
+        return ""
+    if status != 200 or not (match := _PAGE_PAYLOAD.search(body)):
+        return ""
+    try:
+        payload = json.loads(match[1])
+    except ValueError:
+        return ""
+    found = _first(payload, "aroma")
+    if not found:
+        return ""
+    # A payload can mention other products; only this article's own aroma may be stored.
+    other = _text(found.get("productNumber"))
+    if other and other != number:
+        return ""
+    value = found.get("aroma")
+    return " ".join(value.split()) if isinstance(value, str) else ""
+
+
+def _first(node, key):
+    """The first object in a page payload that carries ``key``."""
+    if isinstance(node, dict):
+        if key in node:
+            return node
+        children = node.values()
+    elif isinstance(node, list):
+        children = node
+    else:
+        return None
+    for child in children:
+        if (found := _first(child, key)) is not None:
+            return found
+    return None
 
 
 def product_thumbnail(article_number):
@@ -347,7 +433,8 @@ def _text(value):
 def _number(value):
     try:
         return int(value)
-    except TypeError, ValueError:
+    except TypeError, ValueError, ArithmeticError:
+        # JSON accepts Infinity and NaN, and int(inf) raises OverflowError.
         return None
 
 

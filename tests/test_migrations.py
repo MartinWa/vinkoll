@@ -13,7 +13,7 @@ from cellar.services import append_review
 @pytest.mark.django_db(transaction=True)
 def test_wine_schema_upgrade_preserves_existing_profiles_and_bottles(actor):
     old = [("cellar", "0001_initial")]
-    new = [("cellar", "0002_wine_search_reviews_images")]
+    new = [("cellar", "0003_wine_tasting_profile")]
     executor = MigrationExecutor(connection)
     try:
         executor.migrate(old)
@@ -32,6 +32,9 @@ def test_wine_schema_upgrade_preserves_existing_profiles_and_bottles(actor):
         MigrationExecutor(connection).migrate(new)
         upgraded = search_wines(Wine.objects.all(), "ÅRGÅNG östra riesling 123456").get()
         assert upgraded.pk == wine.pk and upgraded.bottles.get().vintage_year == 2021
+        # Provider tasting data starts empty rather than guessed for an existing profile.
+        assert upgraded.alcohol_percentage is None and upgraded.taste_clocks == {}
+        assert upgraded.aroma == "" and upgraded.is_discontinued is False
         operation = append_review(
             token=uuid4(),
             actor=actor,

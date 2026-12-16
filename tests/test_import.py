@@ -29,6 +29,18 @@ def synthetic(article="9900101", volume=750, price="129.50"):
         vintage=2021,
         grapes=("Corvina", "Rondinella"),
         price=Decimal(price) if price else None,
+        country="Italien",
+        origin="Trevenezie",
+        taste_group="Mjukt & Bärigt",
+        packaging="Lättare glasflaska",
+        colour="Röd färg.",
+        taste="Bärig smak med inslag av fat.",
+        serving="Serveras vid cirka 16°C.",
+        alcohol=Decimal("12.5"),
+        sugar_g_per_100ml=Decimal("0.7"),
+        taste_clocks=(("body", 5), ("roughness", 5), ("fruitacid", 9)),
+        is_organic=True,
+        is_discontinued=False,
     )
 
 
@@ -43,12 +55,18 @@ def signed_in(client, actor):
 
 
 @pytest.fixture(autouse=True)
+def no_page_reads(monkeypatch):
+    """The aroma lives on the product page, so every test stays offline unless it opts in."""
+    monkeypatch.setattr(provider, "product_aroma", lambda article: "")
+
+
+@pytest.fixture(autouse=True)
 def private_media(settings, tmp_path):
     settings.MEDIA_ROOT = tmp_path / "media"
     return settings.MEDIA_ROOT
 
 
-IMAGE_URL = "https://product-cdn.systembolaget.se/productimages/900001/900001_800.png"
+IMAGE_URL = "https://product-cdn.systembolaget.se/productimages/900001/900001_800.webp"
 IMPORT_FORM = {
     "article_number": "9900101",
     "name": "Synthetic Estate",
@@ -102,6 +120,7 @@ def test_the_preview_is_prefilled_from_the_product(signed_in, monkeypatch):
     assert 'value="Synthetic Estate"' in content
     assert 'value="750"' in content
     assert 'value="9900101"' in content
+    assert 'value="Italien"' in content and 'value="Trevenezie"' in content
 
 
 def test_saving_creates_a_profile_without_bottles(signed_in, monkeypatch, actor):
@@ -113,6 +132,8 @@ def test_saving_creates_a_profile_without_bottles(signed_in, monkeypatch, actor)
             "name": "Synthetic Estate",
             "producer": "Synthetic Producer",
             "wine_type": Wine.Type.RED,
+            "country": "Italien",
+            "region": "Trevenezie",
             "volume_ml": 750,
             "grapes_text": "Corvina, Rondinella",
             "notes": "",
@@ -127,6 +148,17 @@ def test_saving_creates_a_profile_without_bottles(signed_in, monkeypatch, actor)
     assert wine.retail_price_retrieved_at is not None
     assert wine.short_article_number == "99001"
     assert wine.grapes == ["Corvina", "Rondinella"]
+    assert wine.country == "Italien" and wine.region == "Trevenezie"
+    # The provider's tasting profile is stored on the profile, not on any bottle.
+    assert str(wine.alcohol_percentage) == "12.5"
+    assert wine.taste_group == "Mjukt & Bärigt"
+    assert wine.packaging == "Lättare glasflaska" and wine.colour == "Röd färg."
+    assert wine.taste == "Bärig smak med inslag av fat."
+    assert wine.serving == "Serveras vid cirka 16°C."
+    assert str(wine.sugar_g_per_100ml) == "0.7"
+    assert wine.taste_clocks == {"body": 5, "roughness": 5, "fruitacid": 9}
+    assert wine.is_organic is True and wine.is_discontinued is False
+    assert wine.aroma == ""
 
 
 def test_a_known_product_opens_the_existing_profile(signed_in, monkeypatch, wine):
@@ -330,3 +362,45 @@ def test_import_search_type_filter_passes_category_and_survives_paging(signed_in
     html = signed_in.get("/wines/import/", {"q": "Piemonte", "type": "red"}).content.decode()
     assert seen == [("Piemonte", 1, "Rött vin")]
     assert "type=red" in html and "page=2" in html
+
+
+def test_the_aroma_is_read_from_the_page_and_kept(signed_in, monkeypatch):
+    monkeypatch.setattr(provider, "product", lambda article: synthetic())
+    monkeypatch.setattr(provider, "product_aroma", lambda article: "Bärig doft med inslag av fat.")
+    signed_in.post(
+        "/wines/import/",
+        {
+            "article_number": "9900101",
+            "name": "Synthetic Estate",
+            "producer": "Synthetic Producer",
+            "wine_type": Wine.Type.RED,
+            "volume_ml": 750,
+            "grapes_text": "Corvina, Rondinella",
+            "notes": "",
+        },
+    )
+    assert Wine.objects.get(article_number="9900101").aroma == "Bärig doft med inslag av fat."
+
+
+def test_a_failed_page_read_saves_the_profile_without_an_aroma(signed_in, monkeypatch):
+    monkeypatch.setattr(provider, "product", lambda article: synthetic())
+
+    def broken(article):
+        raise ProviderError("unavailable")
+
+    monkeypatch.setattr(provider, "product_aroma", broken)
+    response = signed_in.post(
+        "/wines/import/",
+        {
+            "article_number": "9900101",
+            "name": "Synthetic Estate",
+            "producer": "Synthetic Producer",
+            "wine_type": Wine.Type.RED,
+            "volume_ml": 750,
+            "grapes_text": "Corvina, Rondinella",
+            "notes": "",
+        },
+    )
+    wine = Wine.objects.get(article_number="9900101")
+    assert response.status_code == 302 and wine.aroma == ""
+    assert wine.taste == "Bärig smak med inslag av fat."

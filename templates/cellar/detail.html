@@ -18,6 +18,8 @@
     <div class="detail-badges">
       <span class="type-pill type-pill-inline type-{{ wine.wine_type }}">{{ wine.get_wine_type_display }}</span>
       {% if wine.archived %}<span class="status-pill status-archived">{% translate 'Archived' %}</span>{% endif %}
+      {% if wine.is_organic %}<span class="status-pill status-organic">{% translate 'Organic' %}</span>{% endif %}
+      {% if wine.is_discontinued %}<span class="status-pill status-archived">{% translate 'Discontinued' %}</span>{% endif %}
       <a href="{% url 'review_add' wine.pk %}{{ context_suffix }}" class="rating-trigger" data-star-review data-wine-name="{{ wine.name }}" data-review-url="{% url 'review_add' wine.pk %}{{ context_suffix }}" data-token="{{ wine.review_token }}" data-current-score="{% if wine.latest_score != None %}{{ wine.latest_score|unlocalize }}{% endif %}" aria-label="{% if wine.latest_score != None %}{% blocktranslate with name=wine.name score=wine.latest_score|floatformat:'-1' %}Review {{ name }}, rated {{ score }} out of 5{% endblocktranslate %}{% else %}{% blocktranslate with name=wine.name %}Review {{ name }}{% endblocktranslate %}{% endif %}">
         <span class="stars-display" aria-hidden="true">{% for n in '12345' %}<span class="star{% if wine.latest_score != None and forloop.counter <= wine.latest_score %} is-full{% endif %}">★</span>{% endfor %}</span>
         <span class="rating-text">{% if wine.latest_score != None %}{{ wine.latest_score|floatformat:'-1' }}/5{% else %}{% translate 'Rate' %}{% endif %}</span>
@@ -43,6 +45,30 @@
         <dd>{{ wine.grapes|join:', ' }}</dd>
       </div>
       {% endif %}
+      {% if wine.taste_group %}
+      <div>
+        <dt>{% translate 'Taste group' %}</dt>
+        <dd>{{ wine.taste_group }}</dd>
+      </div>
+      {% endif %}
+      {% if wine.alcohol_percentage != None %}
+      <div>
+        <dt>{% translate 'Alcohol' %}</dt>
+        <dd>{{ wine.alcohol_percentage|localize }} % vol.</dd>
+      </div>
+      {% endif %}
+      {% if wine.sugar_g_per_100ml != None %}
+      <div>
+        <dt>{% translate 'Sugar' %}</dt>
+        <dd>{{ wine.sugar_g_per_100ml|localize }} g/100 ml</dd>
+      </div>
+      {% endif %}
+      {% if wine.packaging %}
+      <div>
+        <dt>{% translate 'Packaging' %}</dt>
+        <dd>{{ wine.packaging }}</dd>
+      </div>
+      {% endif %}
       {% if wine.retail_price != None %}
       <div>
         <dt>{% translate 'Retail price' %}</dt>
@@ -53,6 +79,23 @@
 
     {% if wine.notes %}
     <div class="wine-notes detail-notes">{{ wine.notes|linebreaks }}</div>
+    {% endif %}
+
+    {% if wine.colour or wine.aroma or wine.taste or wine.serving or wine.taste_clock_rows %}
+    <section class="detail-tasting">
+      <h2>{% translate 'From Systembolaget' %}</h2>
+      {% if wine.colour %}<p class="tasting-line"><span>{% translate 'Colour' %}</span> {{ wine.colour }}</p>{% endif %}
+      {% if wine.aroma %}<p class="tasting-line"><span>{% translate 'Aroma' %}</span> {{ wine.aroma }}</p>{% endif %}
+      {% if wine.taste %}<p class="tasting-line"><span>{% translate 'Taste' %}</span> {{ wine.taste }}</p>{% endif %}
+      {% if wine.serving %}<p class="tasting-line"><span>{% translate 'Serving' %}</span> {{ wine.serving }}</p>{% endif %}
+      {% if wine.taste_clock_rows %}
+      <dl class="taste-clocks">
+        {% for label, value in wine.taste_clock_rows %}
+        <div><dt>{{ label }}</dt><dd><meter min="0" max="12" value="{{ value }}" aria-label="{{ label }}">{{ value }}</meter></dd></div>
+        {% endfor %}
+      </dl>
+      {% endif %}
+    </section>
     {% endif %}
   </div>
 </section>

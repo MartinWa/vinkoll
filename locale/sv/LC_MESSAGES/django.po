@@ -772,3 +772,63 @@ msgstr "Recensera %(name)s, betyg %(score)s av 5"
 
 msgid "Review %(name)s"
 msgstr "Recensera %(name)s"
+
+msgid "Alcohol (% vol.)"
+msgstr "Alkohol (% vol.)"
+
+msgid "Alcohol"
+msgstr "Alkohol"
+
+msgid "Taste group"
+msgstr "Smakgrupp"
+
+msgid "Packaging"
+msgstr "Förpackning"
+
+msgid "Colour"
+msgstr "Färg"
+
+msgid "Aroma"
+msgstr "Doft"
+
+msgid "Taste"
+msgstr "Smak"
+
+msgid "Serving suggestion"
+msgstr "Serveringstips"
+
+msgid "Serving"
+msgstr "Servering"
+
+msgid "Sugar (g/100 ml)"
+msgstr "Socker (g/100 ml)"
+
+msgid "Sugar"
+msgstr "Socker"
+
+msgid "Organic"
+msgstr "Ekologiskt"
+
+msgid "Discontinued"
+msgstr "Utgått"
+
+msgid "Body"
+msgstr "Fyllighet"
+
+msgid "Tannins"
+msgstr "Strävhet"
+
+msgid "Fruit acid"
+msgstr "Fruktsyra"
+
+msgid "Sweetness"
+msgstr "Sötma"
+
+msgid "Bitterness"
+msgstr "Beska"
+
+msgid "Smokiness"
+msgstr "Rökighet"
+
+msgid "From Systembolaget"
+msgstr "Från Systembolaget"

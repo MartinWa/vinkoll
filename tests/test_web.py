@@ -587,6 +587,8 @@ def test_quick_review_from_detail_and_wines_return_to_origin(client, actor, wine
     client.force_login(actor)
     detail_html = client.get(f"/wines/{wine.pk}/").content.decode()
     assert 'name="return_to" value="detail"' in detail_html
+    # A wine with no provider data keeps the page free of an empty tasting section.
+    assert "Från Systembolaget" not in detail_html
     from_detail = client.post(
         f"/wines/{wine.pk}/reviews/add/",
         {
@@ -644,3 +646,30 @@ def test_add_bottle_from_wines_preselects_wine_and_returns_to_wines(client, acto
     assert page.status_code == 200
     assert page.context["form"].initial["wine"] == wine.pk
     assert page.context["back_url"] == "/wines/?q=Example"
+
+
+def test_the_detail_page_shows_the_provider_tasting_profile(client, actor, wine):
+    from decimal import Decimal
+
+    wine.alcohol_percentage = Decimal("12.5")
+    wine.sugar_g_per_100ml = Decimal("0.7")
+    wine.taste_group = "Mjukt & Bärigt"
+    wine.packaging = "Lättare glasflaska"
+    wine.colour = "Röd färg."
+    wine.aroma = "Bärig doft med inslag av fat."
+    wine.taste = "Bärig smak med inslag av fat."
+    wine.serving = "Serveras vid cirka 16 grader."
+    wine.taste_clocks = {"body": 5, "roughness": 5, "fruitacid": 9}
+    wine.is_organic = True
+    wine.save()
+    client.force_login(actor)
+    content = client.get(f"/wines/{wine.pk}/").content.decode()
+    assert "Från Systembolaget" in content
+    assert "Smakgrupp" in content and "Mjukt &amp; Bärigt" in content
+    assert "12,5" in content and "0,7" in content
+    assert "Lättare glasflaska" in content
+    assert "Röd färg." in content and "Bärig doft med inslag av fat." in content
+    assert "Ekologiskt" in content
+    # The taste scales are labelled and scaled, so 9 of 12 renders as a meter.
+    assert "Fyllighet" in content and "Strävhet" in content and "Fruktsyra" in content
+    assert 'max="12"' in content and 'value="9"' in content
