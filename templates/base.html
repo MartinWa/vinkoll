@@ -31,5 +31,9 @@
     {% endfor %}
     {% block content %}{% endblock %}
   </main>
+  <footer class="site-footer">
+    <span>Vinkoll <a href="{{ app_releases_url }}">{{ app_version }}</a></span>
+    <a href="{{ app_repository_url }}" rel="noreferrer">GitHub</a>
+  </footer>
 </body>
 </html>

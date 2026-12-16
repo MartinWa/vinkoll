@@ -1154,6 +1154,20 @@ textarea { resize: vertical; min-height: 82px; }
 .search-form > div { flex: 1 1 200px; min-width: 0; }
 .htmx-request button { opacity: 0.7; }
 
+/* Footer */
+.site-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 16px max(20px, calc((100vw - 1180px) / 2)) 24px;
+  color: var(--muted);
+  font-size: 13px;
+  border-top: 1px solid var(--line);
+}
+.site-footer a { color: var(--muted); }
+.site-footer a:hover { color: var(--ink); }
+
 @media (max-width: 820px) {
   .settings-grid, .markdown-grid, .detail-columns { grid-template-columns: 1fr; }
 }

@@ -6,6 +6,8 @@
 </p>
 
 [![CI](https://github.com/MartinWa/vinkoll/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/MartinWa/vinkoll/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/MartinWa/vinkoll?label=release)](https://github.com/MartinWa/vinkoll/releases/latest)
+[![Container image on GHCR](https://img.shields.io/badge/ghcr.io-vinkoll%3Alatest-2496ED?logo=docker&logoColor=white)](https://github.com/MartinWa/vinkoll/pkgs/container/vinkoll)
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/MartinWa/vinkoll/badge)](https://securityscorecards.dev/viewer/?uri=github.com/MartinWa/vinkoll)
 [![License: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-blue)](LICENSE)
 [![Python 3.14.11](https://img.shields.io/badge/python-3.14.11-3776AB?logo=python&logoColor=white)](pyproject.toml)

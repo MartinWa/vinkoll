@@ -70,6 +70,10 @@ the two in step: a plain `docker compose up -d` without the override, as used in
 [backup-and-recovery.md](backup-and-recovery.md), runs whatever `VINKOLL_IMAGE`
 names, so leaving a published tag there switches a local build back to that image.
 
+The footer reports the version the running image was built from. Released images carry
+their release tag; a local build reports `development` unless you pass `VINKOLL_VERSION`
+as a build argument.
+
 Each release is built from scratch, audited and published with attestations, so a
 published image carries current OS packages; use `--no-cache` on the override
 command above when deploying a local build. `latest` follows the newest stable
