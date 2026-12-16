@@ -175,6 +175,8 @@ jobs:
             --env VINKOLL_CSRF_TRUSTED_ORIGINS=https://127.0.0.1 \
             vinkoll:ci python manage.py check --deploy --database default
       - name: Audit the production image
+        # A finding in a base package can mean the cached apt layer predates the
+        # Debian fix. The scheduled run rebuilds without cache; deleting it checks now.
         run: bash tools/audit_image.sh vinkoll:ci
       - name: Run the production HTTP and persistence smoke test
         # tools/ files use the Python 3.14 PEP 758 except syntax that the
