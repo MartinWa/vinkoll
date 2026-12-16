@@ -269,6 +269,7 @@ def wine_import(request):
             else:
                 if not form.cleaned_data.get("photo"):
                     imports.save_product_image(form.instance, product)
+                imports.save_product_aroma(form.instance, product)
                 saved(request, _("Wine saved. Add bottles from Cellar when you are ready."))
                 return redirect("wine_detail", pk=form.instance.pk)
         return form_page(

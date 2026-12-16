@@ -51,6 +51,23 @@ class Wine(models.Model):
     )
     retail_price_source = models.CharField(max_length=100, blank=True)
     retail_price_retrieved_at = models.DateTimeField(null=True, blank=True)
+    # Provider tasting data: an import fills it in, and the profile form lets the household
+    # correct it, since the provider is sometimes wrong or incomplete.
+    alcohol_percentage = models.DecimalField(
+        _("Alcohol (% vol.)"), max_digits=4, decimal_places=1, null=True, blank=True
+    )
+    taste_group = models.CharField(_("Taste group"), max_length=100, blank=True)
+    packaging = models.CharField(_("Packaging"), max_length=100, blank=True)
+    colour = models.CharField(_("Colour"), max_length=200, blank=True)
+    aroma = models.TextField(_("Aroma"), blank=True)
+    taste = models.TextField(_("Taste"), blank=True)
+    serving = models.TextField(_("Serving suggestion"), blank=True)
+    sugar_g_per_100ml = models.DecimalField(
+        _("Sugar (g/100 ml)"), max_digits=4, decimal_places=1, null=True, blank=True
+    )
+    taste_clocks = models.JSONField(default=dict, blank=True)
+    is_organic = models.BooleanField(_("Organic"), default=False)
+    is_discontinued = models.BooleanField(_("Discontinued"), default=False)
     notes = models.TextField(_("General notes"), blank=True)
     archived = models.BooleanField(default=False)
     created_at = models.DateTimeField(default=timezone.now)
@@ -70,6 +87,24 @@ class Wine(models.Model):
 
     def __str__(self):
         return f"{self.name} · {self.volume_ml} ml"
+
+    TASTE_CLOCK_LABELS = {
+        "body": _("Body"),
+        "roughness": _("Tannins"),
+        "fruitacid": _("Fruit acid"),
+        "sweetness": _("Sweetness"),
+        "bitterness": _("Bitterness"),
+        "smokiness": _("Smokiness"),
+    }
+
+    @property
+    def taste_clock_rows(self):
+        """The provider's taste scales in its own order, with readable labels."""
+        return [
+            (self.TASTE_CLOCK_LABELS.get(key, key), value)
+            for key, value in (self.taste_clocks or {}).items()
+            if isinstance(value, int)
+        ]
 
     def save(self, *args, **kwargs):
         from .search import wine_search_text

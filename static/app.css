@@ -1003,6 +1003,58 @@ textarea { resize: vertical; min-height: 82px; }
 }
 .detail-notes p:first-child { margin-top: 0; }
 .detail-notes p:last-child { margin-bottom: 0; }
+.detail-tasting {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.detail-tasting h2 {
+  margin: 0 0 8px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  font-weight: 650;
+}
+.tasting-editor {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+/* A fieldset sizes to its content by default, which breaks the grid inside it. */
+.tasting-editor fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+.tasting-editor legend {
+  margin: 0 0 8px;
+  padding: 0;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  font-weight: 650;
+}
+.tasting-editor .helptext { margin: 0 0 10px; }
+.tasting-line { margin: 0 0 6px; }
+.tasting-line span {
+  display: block;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  font-weight: 650;
+}
+.taste-clocks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px 16px;
+  margin: 8px 0 0;
+}
+.taste-clocks div { display: flex; align-items: center; gap: 8px; }
+.taste-clocks dt { font-size: 13px; color: var(--muted); min-width: 82px; }
+.taste-clocks dd { margin: 0; flex: 1; }
+.taste-clocks meter { width: 100%; height: 8px; }
+.status-organic { background: #eaf3e6; color: #3f6b32; border: 1px solid #cbdfc2; }
 
 .detail-columns {
   display: grid;

@@ -10,7 +10,7 @@ from django.db import OperationalError
 from django.test import Client
 from django.utils import timezone
 
-from cellar.forms import LocationForm, WineForm
+from cellar.forms import ImportWineForm, LocationForm, WineForm
 from cellar.models import Bottle, InventoryEvent, InventoryOperation, Location, Wine
 from cellar.services import add_bottles, append_review, edit_bottle, retire_location
 from core.models import LoginAttempt
@@ -348,6 +348,55 @@ def test_profile_edit_preserves_concurrent_archive(wine):
     assert wine.archived and wine.name == "Edited"
 
 
+def test_the_profile_form_edits_the_provider_tasting_data(wine):
+    form = WineForm(
+        {
+            "name": "Example Red",
+            "wine_type": wine.Type.RED,
+            "volume_ml": 750,
+            "taste_group": "Mjukt & Bärigt",
+            "packaging": "Flaska",
+            "colour": "Röd färg.",
+            "aroma": "Bärig doft.",
+            "taste": "Bärig smak.",
+            "serving": "Serveras vid cirka 16°C.",
+            "alcohol_percentage": "13.5",
+            "sugar_g_per_100ml": "0.7",
+            "taste_clock_body": 5,
+            "taste_clock_roughness": 5,
+            "taste_clock_fruitacid": "",
+        },
+        instance=wine,
+    )
+    assert form.is_valid(), form.errors
+    form.save()
+    wine.refresh_from_db()
+    assert wine.aroma == "Bärig doft." and wine.taste_group == "Mjukt & Bärigt"
+    assert wine.colour == "Röd färg." and wine.packaging == "Flaska"
+    assert str(wine.alcohol_percentage) == "13.5" and str(wine.sugar_g_per_100ml) == "0.7"
+    # A blank scale was never recorded, so it is absent rather than zero.
+    assert wine.taste_clocks == {"body": 5, "roughness": 5}
+
+
+@pytest.mark.parametrize("value", [13, -1])
+def test_a_taste_scale_outside_its_range_is_rejected(wine, value):
+    form = WineForm(
+        {
+            "name": "Example Red",
+            "wine_type": wine.Type.RED,
+            "volume_ml": 750,
+            "taste_clock_body": value,
+        },
+        instance=wine,
+    )
+    assert not form.is_valid() and "taste_clock_body" in form.errors
+
+
+def test_the_import_form_leaves_the_tasting_profile_to_the_provider():
+    form = ImportWineForm()
+    assert "aroma" not in form.fields and form.taste_clock_fields() == []
+
+
 @pytest.mark.parametrize("archived", [True, False])
 def test_location_rename_preserves_concurrent_archive_or_restore(actor, location, archived):
     location.archived = not archived
@@ -587,6 +636,8 @@ def test_quick_review_from_detail_and_wines_return_to_origin(client, actor, wine
     client.force_login(actor)
     detail_html = client.get(f"/wines/{wine.pk}/").content.decode()
     assert 'name="return_to" value="detail"' in detail_html
+    # A wine with no provider data keeps the page free of an empty tasting section.
+    assert "Från Systembolaget" not in detail_html
     from_detail = client.post(
         f"/wines/{wine.pk}/reviews/add/",
         {
@@ -644,3 +695,30 @@ def test_add_bottle_from_wines_preselects_wine_and_returns_to_wines(client, acto
     assert page.status_code == 200
     assert page.context["form"].initial["wine"] == wine.pk
     assert page.context["back_url"] == "/wines/?q=Example"
+
+
+def test_the_detail_page_shows_the_provider_tasting_profile(client, actor, wine):
+    from decimal import Decimal
+
+    wine.alcohol_percentage = Decimal("12.5")
+    wine.sugar_g_per_100ml = Decimal("0.7")
+    wine.taste_group = "Mjukt & Bärigt"
+    wine.packaging = "Lättare glasflaska"
+    wine.colour = "Röd färg."
+    wine.aroma = "Bärig doft med inslag av fat."
+    wine.taste = "Bärig smak med inslag av fat."
+    wine.serving = "Serveras vid cirka 16 grader."
+    wine.taste_clocks = {"body": 5, "roughness": 5, "fruitacid": 9}
+    wine.is_organic = True
+    wine.save()
+    client.force_login(actor)
+    content = client.get(f"/wines/{wine.pk}/").content.decode()
+    assert "Från Systembolaget" in content
+    assert "Smakgrupp" in content and "Mjukt &amp; Bärigt" in content
+    assert "12,5" in content and "0,7" in content
+    assert "Lättare glasflaska" in content
+    assert "Röd färg." in content and "Bärig doft med inslag av fat." in content
+    assert "Ekologiskt" in content
+    # The taste scales are labelled and scaled, so 9 of 12 renders as a meter.
+    assert "Fyllighet" in content and "Strävhet" in content and "Fruktsyra" in content
+    assert 'max="12"' in content and 'value="9"' in content
