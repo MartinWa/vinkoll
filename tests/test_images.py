@@ -74,8 +74,7 @@ def test_transparency_survives_the_display_derivatives():
     with Image.open(io.BytesIO(prepared.thumbnail)) as thumbnail:
         rgba = thumbnail.convert("RGBA")
         assert rgba.size == (320, 480)
-        assert rgba.getchannel("A").getextrema()[0] < 32
-        assert rgba.getpixel((160, 240))[3] == 255
+        assert rgba.getpixel((0, 0))[3] == 0 and rgba.getpixel((160, 240))[3] == 255
 
 
 def test_orientation_thumbnail_limits_and_metadata_privacy():
