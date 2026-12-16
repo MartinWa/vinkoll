@@ -121,13 +121,12 @@ def save_product_aroma(wine, product):
         return
     try:
         aroma = client.product_aroma(product.article_number)
+        if aroma:
+            Wine.objects.filter(pk=wine.pk).update(aroma=aroma)
+            wine.aroma = aroma
     except Exception:
         # The profile is already saved; an optional field must never undo that.
-        logger.exception("Could not read the aroma for wine %s", wine.pk)
-        return
-    if aroma:
-        Wine.objects.filter(pk=wine.pk).update(aroma=aroma)
-        wine.aroma = aroma
+        logger.exception("Could not read or store the aroma for wine %s", wine.pk)
 
 
 def save_product_image(wine, product):

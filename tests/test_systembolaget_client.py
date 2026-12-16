@@ -375,6 +375,19 @@ def test_the_tasting_profile_is_read_from_the_search_row():
     assert sparse.taste_clocks == () and sparse.alcohol is None and sparse.country == ""
 
 
+def test_a_non_finite_number_is_not_a_price_or_a_strength():
+    # JSON accepts Infinity and NaN, and a DecimalField cannot store either.
+    row = dict(
+        ROW,
+        price=float("inf"),
+        alcoholPercentage=float("nan"),
+        sugarContentGramPer100ml=float("-inf"),
+    )
+    product = client._product(row)
+    assert product.price is None and product.alcohol is None
+    assert product.sugar_g_per_100ml is None
+
+
 def page(body):
     return b'<html><script id="__NEXT_DATA__" type="application/json">' + body + b"</script></html>"
 
@@ -414,26 +427,35 @@ def test_the_aroma_is_only_read_for_an_article_number(monkeypatch):
         (float("inf"), ()),
         (float("-inf"), ()),
         (float("nan"), ()),
+        (True, ()),
         ("Rött", ()),
         (None, ()),
         (5.9, (("body", 5),)),
     ],
-    ids=["inf", "-inf", "nan", "text", "null", "fraction"],
+    ids=["inf", "-inf", "nan", "boolean", "text", "null", "fraction"],
 )
 def test_a_clock_value_is_only_kept_when_it_is_a_number(value, expected):
     row = dict(ROW, tasteClocks=[{"key": "TasteClockBody", "value": value}])
     assert client._product(row).taste_clocks == expected
 
 
-def test_another_products_aroma_is_not_stored(monkeypatch):
+def test_a_related_products_aroma_does_not_hide_the_products_own(monkeypatch):
     # A related-products block can carry its own aroma before the product itself.
-    payload = rb'{"related":[{"productNumber":"999","aroma":"Annat vin."}],'
-    payload += rb'"product":{"productNumber":"7281901","aroma":{"nested":"fel"}}}'
-    install(monkeypatch, lambda request: (200, page(payload)))
-    assert client.product_aroma("7281901") == ""
-    payload = rb'{"product":{"productNumber":"7281901","aroma":"R\u00e4tt doft."}}'
+    payload = (
+        rb'{"related":[{"productNumber":"999","aroma":"Annat vin."}],'
+        rb'"product":{"productNumber":"7281901","aroma":"R\u00e4tt doft."}}'
+    )
     install(monkeypatch, lambda request: (200, page(payload)))
     assert client.product_aroma("7281901") == "Rätt doft."
+
+
+def test_another_products_aroma_is_not_stored(monkeypatch):
     payload = rb'{"product":{"productNumber":"999","aroma":"Annat vin."}}'
+    install(monkeypatch, lambda request: (200, page(payload)))
+    assert client.product_aroma("7281901") == ""
+
+
+def test_a_non_string_aroma_is_empty(monkeypatch):
+    payload = rb'{"product":{"productNumber":"7281901","aroma":{"nested":"fel"}}}'
     install(monkeypatch, lambda request: (200, page(payload)))
     assert client.product_aroma("7281901") == ""

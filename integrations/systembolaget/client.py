@@ -370,31 +370,28 @@ def product_aroma(article_number):
         payload = json.loads(match[1])
     except ValueError:
         return ""
-    found = _first(payload, "aroma")
-    if not found:
-        return ""
-    # A payload can mention other products; only this article's own aroma may be stored.
-    other = _text(found.get("productNumber"))
-    if other and other != number:
-        return ""
-    value = found.get("aroma")
-    return " ".join(value.split()) if isinstance(value, str) else ""
+    for found in _objects(payload, "aroma"):
+        # A payload can mention other products; only this article's own aroma may be stored.
+        other = _text(found.get("productNumber"))
+        if other and other != number:
+            continue
+        value = found.get("aroma")
+        return " ".join(value.split()) if isinstance(value, str) else ""
+    return ""
 
 
-def _first(node, key):
-    """The first object in a page payload that carries ``key``."""
+def _objects(node, key):
+    """Every object in a page payload that carries ``key``, in document order."""
     if isinstance(node, dict):
         if key in node:
-            return node
+            yield node
         children = node.values()
     elif isinstance(node, list):
         children = node
     else:
-        return None
+        return
     for child in children:
-        if (found := _first(child, key)) is not None:
-            return found
-    return None
+        yield from _objects(child, key)
 
 
 def product_thumbnail(article_number):
@@ -431,6 +428,9 @@ def _text(value):
 
 
 def _number(value):
+    # JSON true is also an int in Python, and a boolean is not a quantity.
+    if isinstance(value, bool):
+        return None
     try:
         return int(value)
     except TypeError, ValueError, ArithmeticError:
@@ -440,9 +440,11 @@ def _number(value):
 
 def _decimal(value):
     try:
-        return None if value is None else Decimal(str(value))
+        number = None if value is None else Decimal(str(value))
     except ArithmeticError:
         return None
+    # Decimal accepts the strings "Infinity" and "NaN"; a DecimalField cannot store either.
+    return number if number is None or number.is_finite() else None
 
 
 def _cached(key, ttl, produce):

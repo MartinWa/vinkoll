@@ -4,11 +4,14 @@ import io
 import re
 from dataclasses import replace
 from decimal import Decimal
+from types import SimpleNamespace
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import OperationalError
 from PIL import Image
 
+from cellar import imports
 from cellar.models import Wine, WineImage
 from integrations.systembolaget import client as provider
 from integrations.systembolaget.client import Product, ProviderError, SearchPage
@@ -404,3 +407,32 @@ def test_a_failed_page_read_saves_the_profile_without_an_aroma(signed_in, monkey
     wine = Wine.objects.get(article_number="9900101")
     assert response.status_code == 302 and wine.aroma == ""
     assert wine.taste == "Bärig smak med inslag av fat."
+
+
+def test_a_failed_aroma_write_keeps_the_saved_profile(signed_in, monkeypatch):
+    """The aroma is optional: a locked database must not turn a saved wine into a 500."""
+    monkeypatch.setattr(provider, "product", lambda article: synthetic())
+    monkeypatch.setattr(provider, "product_aroma", lambda article: "Bärig doft.")
+
+    def locked(**kwargs):
+        raise OperationalError("database is locked")
+
+    # The whole handle is faked because Wine.save() writes through objects.filter too, and
+    # patching the real manager would break the save this test needs to succeed.
+    monkeypatch.setattr(
+        imports, "Wine", SimpleNamespace(objects=SimpleNamespace(filter=locked), Type=Wine.Type)
+    )
+    response = signed_in.post(
+        "/wines/import/",
+        {
+            "article_number": "9900101",
+            "name": "Synthetic Estate",
+            "producer": "Synthetic Producer",
+            "wine_type": Wine.Type.RED,
+            "volume_ml": 750,
+            "grapes_text": "Corvina, Rondinella",
+            "notes": "",
+        },
+    )
+    wine = Wine.objects.get(article_number="9900101")
+    assert response.status_code == 302 and wine.aroma == ""
