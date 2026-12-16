@@ -448,7 +448,8 @@ p { margin: 8px 0; }
   z-index: 25;
   display: flex;
   width: fit-content;
-  margin-left: auto;
+  /* Above the footer, right-aligned with the content column: auto pushes it down. */
+  margin: auto max(20px, calc((100vw - 1180px) / 2)) 8px auto;
   align-items: center;
   gap: 8px;
   min-height: 44px;
@@ -1199,5 +1200,5 @@ textarea { resize: vertical; min-height: 82px; }
   .list-toolbar { position: relative; }
   .filter-popover { position: static; }
   .filter-menu { left: 0; right: 0; min-width: 0; }
-  .floating-add { bottom: 18px; }
+  .floating-add { bottom: 18px; margin-right: 12px; }
 }

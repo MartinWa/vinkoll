@@ -56,6 +56,6 @@
     {% endfor %}
   </div>
 </div>
-<a class="floating-add" href="{% url 'bottle_add' %}{{ context_suffix }}"><span aria-hidden="true">+</span> {% translate 'Add bottles' %}</a>
 {% include 'cellar/quick_review_dialog.html' with return_to='cellar' %}
 {% endblock %}
+{% block floating_action %}<a class="floating-add" href="{% url 'bottle_add' %}{{ context_suffix }}"><span aria-hidden="true">+</span> {% translate 'Add bottles' %}</a>{% endblock %}
