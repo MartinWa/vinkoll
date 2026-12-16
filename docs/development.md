@@ -150,6 +150,11 @@ carries the provenance attestation; each platform manifest carries its own SBOM
 attestation. An existing version tag is never overwritten, and `latest` advances
 only for the current stable release and points at the attested index.
 
+The image takes `VINKOLL_VERSION` as a build argument (`core/version.py`) and the
+footer reports it. A working copy with no value set reads its own
+`git describe --tags`, so a modified or untagged checkout never claims to be a
+release.
+
 `tools/publish_release.py` creates the GitHub Release and refuses a tag that is not
 new, not `X.Y.Z`, not on a tested `main` commit, or already published as a
 prerelease. `tools/check_release_image.sh` is what a release run uses per platform:

@@ -18,6 +18,8 @@ locally.
 9. **Lägg till recension** saves a dated score and/or note separately. Scores use half-star steps from 1 to 5; blank is unrated. Earlier reviews remain in details and **Historik**, which filters by wine and action.
 10. **Ta bort flaska** records a gift, loss or inventory adjustment. **Hantera plats** archives a location, moves its available bottles to another location or Unassigned, or restores it. Historical references are retained.
 
+The footer names the version the installation runs and links to the project on GitHub.
+
 ## Search and import
 
 **Sök på Systembolaget** beside **Namn** opens the import screen with whatever you typed there; you can also refine the search directly on the import screen by name, producer, full article number, or copied product link, and filter by wine **Typ** (which updates automatically and is cached per query and type). Results show one row per wine with a cached preview thumbnail and every package size in a single choice beside **Välj**, labelled with size, retail price and article number. More results follow on the next page.

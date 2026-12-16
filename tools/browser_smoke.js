@@ -11,6 +11,12 @@ async page => {
   }
   await page.setViewportSize({width: 390, height: 844});
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Mobile overflow');
+  const floating = await page.evaluate(() => {
+    const add = document.querySelector('.floating-add').getBoundingClientRect();
+    return {bottom: Math.round(add.bottom), viewport: innerHeight, scrollable: document.documentElement.scrollHeight > innerHeight};
+  });
+  assert(floating.scrollable, 'The demo cellar does not scroll, so the floating add button cannot be checked');
+  assert(floating.bottom > floating.viewport - 70 && floating.bottom <= floating.viewport, 'The add button does not float above the bottom of the viewport');
   await page.getByRole('link', {name: 'Viner', exact: true}).click();
   await page.getByRole('link', {name: 'Lägg till vin', exact: true}).click();
   await page.locator('#id_name').fill('Exempel · Webbläsartest');
@@ -89,5 +95,15 @@ async page => {
   await page.getByRole('link', {name: 'Källare', exact: true}).click();
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Mobile overflow after mutation');
   await page.screenshot({path: 'test-results/cellar-mobile.png', fullPage: true});
-  return 'Browser smoke passed: phone layout, profiles, expired form recovery, addition, group consumption, stale-draft discard, bottle editing, history.';
+  // A page shorter than the viewport keeps the footer at the bottom, with the add button above it.
+  await page.setViewportSize({width: 1280, height: 1600});
+  const short = await page.evaluate(() => {
+    const add = document.querySelector('.floating-add').getBoundingClientRect();
+    const footer = document.querySelector('.site-footer').getBoundingClientRect();
+    return {fits: document.documentElement.scrollHeight <= innerHeight, addBottom: Math.round(add.bottom), footerTop: Math.round(footer.top), footerBottom: Math.round(footer.bottom), viewport: innerHeight};
+  });
+  assert(short.fits, 'The demo cellar is taller than 1600px; raise the height in this footer check');
+  assert(short.footerBottom === short.viewport, 'The footer is not at the bottom of the viewport');
+  assert(short.addBottom <= short.footerTop, 'The add button overlaps the footer');
+  return 'Browser smoke passed: phone layout, footer, floating add button, profiles, expired form recovery, addition, group consumption, stale-draft discard, bottle editing, history.';
 }

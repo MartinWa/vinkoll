@@ -31,5 +31,10 @@
     {% endfor %}
     {% block content %}{% endblock %}
   </main>
+  {% block floating_action %}{% endblock %}
+  <footer class="site-footer">
+    <span>Vinkoll{% if user.is_authenticated %} <a href="{{ app_releases_url }}">{{ app_version }}</a>{% endif %}</span>
+    <a href="{{ app_repository_url }}" rel="noreferrer">GitHub</a>
+  </footer>
 </body>
 </html>

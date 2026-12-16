@@ -52,8 +52,10 @@ ENTRYPOINT ["python", "-m", "tools.dev_entrypoint"]
 CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]
 
 FROM runtime AS production
+# The footer reports this; the release workflow passes the Git tag as the value.
 ARG VINKOLL_VERSION=development
-ENV DJANGO_SETTINGS_MODULE=vinkoll.settings.production
+ENV DJANGO_SETTINGS_MODULE=vinkoll.settings.production \
+    VINKOLL_VERSION=${VINKOLL_VERSION}
 LABEL org.opencontainers.image.licenses="PolyForm-Noncommercial-1.0.0" \
     org.opencontainers.image.version="$VINKOLL_VERSION"
 # The shipped image serves requests only; pip is extra attack surface and dev tooling.
