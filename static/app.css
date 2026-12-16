@@ -976,6 +976,7 @@ textarea { resize: vertical; min-height: 82px; }
   font-weight: 650;
 }
 .status-archived { background: var(--paper); color: var(--muted); border: 1px solid var(--line-strong); }
+.detail-title-row { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 .detail-sub { margin: 4px 0 12px; font-size: 14px; color: var(--muted); }
 .detail-facts {
   display: grid;
