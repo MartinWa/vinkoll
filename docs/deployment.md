@@ -35,6 +35,16 @@ sign-ins count against one client rather than the proxy as a whole. It takes one
 IP address; a hostname or a range stops the container at startup rather than
 trusting nobody.
 
+With an address pinned, the health check cannot see the proxy from inside, so
+check the sign-in page from outside once. It must answer 200, not a redirect:
+
+```sh
+curl -sI https://wine.example.com/accounts/login/
+```
+
+A recreated Caddy gets a new address on that network; update the pinned value
+when you replace it.
+
 ## Images
 
 Released images are published to GHCR:

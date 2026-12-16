@@ -46,14 +46,12 @@ def test_a_redirected_login_page_fails_the_probe(monkeypatch, capsys):
     assert "301" in capsys.readouterr().err
 
 
-def test_a_pinned_proxy_expects_the_scheme_redirect(monkeypatch):
-    # Waitress drops the header from an untrusted loopback peer, so the redirect is right.
+def test_a_pinned_proxy_only_expects_the_readiness_endpoint(monkeypatch):
+    # Waitress drops the scheme header from every other peer, so this loopback login page
+    # redirects whatever the real proxy does: the container cannot judge that from inside.
     monkeypatch.setenv("VINKOLL_TRUSTED_PROXY", "172.18.0.2")
 
-    assert healthcheck.expectations() == (
-        (healthcheck.READY_PATH, (200,)),
-        (healthcheck.LOGIN_PATH, (200, 301)),
-    )
+    assert healthcheck.expectations() == ((healthcheck.READY_PATH, (200,)),)
 
 
 def test_the_probe_sends_the_scheme_header(monkeypatch):

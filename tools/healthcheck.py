@@ -30,20 +30,20 @@ def probe_host():
     return hosts[0].lstrip(".")
 
 
-def proxy_pinned():
+def proxy_unpinned():
     trusted = os.environ.get("VINKOLL_TRUSTED_PROXY", "").strip()
-    return bool(trusted) and trusted != "*"
+    return trusted in {"", "*"}
 
 
 def expectations():
     # With the whole proxy network trusted the scheme header is believed, so the login page
     # renders here and a 301 from this loopback peer means every page redirects. A pinned
-    # proxy drops that header from other peers on purpose, so there the redirect is healthy
-    # too and only the readiness endpoint is asked for a page.
-    return (
-        (READY_PATH, (200,)),
-        (LOGIN_PATH, (200, 301) if proxy_pinned() else (200,)),
-    )
+    # proxy drops that header from every other peer on purpose, so this loopback redirect
+    # says nothing about the real proxy and only readiness is asked for a page.
+    wanted = [(READY_PATH, (200,))]
+    if proxy_unpinned():
+        wanted.append((LOGIN_PATH, (200,)))
+    return tuple(wanted)
 
 
 def probe(path):
