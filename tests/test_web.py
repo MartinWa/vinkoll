@@ -1,10 +1,12 @@
 from datetime import timedelta
+from io import StringIO
 from unittest.mock import patch
 from uuid import uuid4
 
 import pytest
 from django.contrib.sessions.models import Session
 from django.core.management import call_command
+from django.db import OperationalError
 from django.test import Client
 from django.utils import timezone
 
@@ -12,6 +14,7 @@ from cellar.forms import LocationForm, WineForm
 from cellar.models import Bottle, InventoryEvent, InventoryOperation, Location, Wine
 from cellar.services import add_bottles, append_review, edit_bottle, retire_location
 from core.models import LoginAttempt
+from core.views import username_key
 
 pytestmark = pytest.mark.django_db
 
@@ -37,6 +40,19 @@ def test_anonymous_features_require_login(client, url):
 def test_health_is_minimal_and_media_is_not_public(client):
     assert client.get("/healthz/").json() == {"status": "ok"}
     assert client.get("/media/private.jpg").status_code == 404
+
+
+def test_health_reports_an_unreadable_database(client, monkeypatch):
+    class Broken:
+        def cursor(self):
+            raise OperationalError("disk I/O error")
+
+    monkeypatch.setattr("core.views.connection", Broken())
+
+    response = client.get("/healthz/")
+
+    assert response.status_code == 503
+    assert response.json() == {"status": "unavailable"}
 
 
 def test_login_rejects_unsafe_redirect(client, actor):
@@ -74,6 +90,66 @@ def test_throttled_login_never_authenticates_blocked_passwords(client, actor, se
             assert not response.context["form"].errors
         authenticate.assert_not_called()
     assert "_auth_user_id" not in client.session
+
+
+def test_the_address_counter_has_its_own_higher_limit(client, settings):
+    settings.LOGIN_ATTEMPT_LIMIT = 1
+    settings.LOGIN_ATTEMPT_IP_LIMIT = 2
+    for username in ("first", "second"):
+        data = {"username": username, "password": "wrong"}
+        assert client.post("/accounts/login/", data).status_code == 200
+    # The second attempt filled the shared address counter, so a fresh account is refused.
+    fresh = {"username": "third", "password": "wrong"}
+    assert client.post("/accounts/login/", fresh).status_code == 429
+
+
+def test_a_throttled_wait_reports_the_remaining_window(client, actor, settings):
+    settings.LOGIN_ATTEMPT_LIMIT = 1
+    data = {"username": actor.username, "password": "wrong"}
+    assert client.post("/accounts/login/", data).status_code == 200
+    LoginAttempt.objects.update(expires_at=timezone.now() + timedelta(seconds=100))
+
+    response = client.post("/accounts/login/", data)
+
+    assert response.status_code == 429
+    assert response["Retry-After"] == "100"
+
+
+def test_a_verified_account_clears_its_own_counter(client, actor, settings):
+    settings.LOGIN_ATTEMPT_LIMIT = 5
+    for _ in range(4):
+        data = {"username": actor.username, "password": "wrong"}
+        assert client.post("/accounts/login/", data).status_code == 200
+
+    signed_in = {"username": actor.username, "password": "test-password-for-fixtures"}
+    assert client.post("/accounts/login/", signed_in).status_code == 302
+
+    remaining = list(LoginAttempt.objects.values_list("key", flat=True))
+    assert len(remaining) == 1, "the verified account's counter is reset, the address one is not"
+    assert remaining[0] != username_key(actor.username)
+
+
+def test_login_attempts_clears_one_account(client, actor, settings):
+    settings.LOGIN_ATTEMPT_LIMIT = 1
+    data = {"username": actor.username, "password": "wrong"}
+    assert client.post("/accounts/login/", data).status_code == 200
+    assert client.post("/accounts/login/", data).status_code == 429
+
+    call_command("login_attempts", "--clear", "--username", actor.username)
+
+    assert client.post("/accounts/login/", data).status_code == 200
+
+
+def test_login_attempts_lists_and_clears_every_counter(client, settings):
+    settings.LOGIN_ATTEMPT_LIMIT = 1
+    client.post("/accounts/login/", {"username": "missing", "password": "wrong"})
+    listed = StringIO()
+
+    call_command("login_attempts", stdout=listed)
+    call_command("login_attempts", "--clear")
+
+    assert "2 sign-in attempt counters recorded" in listed.getvalue()
+    assert not LoginAttempt.objects.exists()
 
 
 def test_logout_is_post_and_csrf_protected(actor):

@@ -18,6 +18,7 @@ Copy [.env.example](../.env.example) to `.env` and configure:
 | `APP_UID`, `APP_GID` | Non-root UID/GID that own the data directory |
 | `APP_DATA_PATH` | Host-local data directory, outside SMB/NFS or Windows mounts |
 | `PROXY_NETWORK` | Existing Docker network shared with Caddy |
+| `VINKOLL_TRUSTED_PROXY` | Optional direct peer allowed to assert the request scheme; `*` (default) trusts the whole proxy network |
 
 Generate a secret key with `python -c "import secrets; print(secrets.token_urlsafe(64))"`.
 Create the data directory and give the configured UID/GID ownership before
@@ -25,6 +26,24 @@ starting. `VINKOLL_SECRET_KEY` takes precedence: `VINKOLL_SECRET_KEY_FILE` is re
 only when the key variable is empty, so clear it when moving to a mounted file.
 The file is mounted by you: the Compose service mounts only the data directory, so
 a Docker secret needs an extra read-only mount in an override of your own.
+
+`VINKOLL_TRUSTED_PROXY` names the direct peer whose forwarding headers the
+application believes. Every peer on the proxy network can assert the request
+scheme by default. Setting it to Caddy's address on that network additionally
+lets the application read the client address from `X-Forwarded-For`, so throttled
+sign-ins count against one client rather than the proxy as a whole. It takes one
+IP address; a hostname or a range stops the container at startup rather than
+trusting nobody.
+
+With an address pinned, the health check cannot see the proxy from inside, so
+check the sign-in page from outside once. It must answer 200, not a redirect:
+
+```sh
+curl -sI https://wine.example.com/accounts/login/
+```
+
+A recreated Caddy gets a new address on that network; update the pinned value
+when you replace it.
 
 ## Images
 
@@ -76,8 +95,10 @@ That tag exists only on this host, so there is nothing to pull for a local build
 the override builds and starts it.
 
 Confirm the container is healthy before going further. `STATUS` reports `healthy`
-once `/healthz/` answers, and a container that cannot start states the reason in
-the log:
+once the readiness endpoint answers and, while the whole proxy network is trusted,
+the sign-in page renders instead of redirecting: a forwarding header the
+application no longer trusts shows up as an unhealthy container rather than as a
+redirect loop. A container that cannot start states the reason in the log:
 
 ```sh
 docker compose ps
@@ -88,6 +109,16 @@ Then create the first account:
 
 ```sh
 docker compose exec vinkoll python manage.py setup_account your-username
+```
+
+It prompts for the password on the terminal, so run it from an interactive
+session: `docker compose exec` without a terminal attached cannot show the
+prompt. To set the password unattended, pipe it in instead, from a file or a
+secret rather than an inline string that would land in the shell history:
+
+```sh
+docker compose exec -T vinkoll python manage.py setup_account your-username --password-stdin \
+  < /path/to/password-file
 ```
 
 Attach Caddy to `PROXY_NETWORK` and configure the hostname:
@@ -127,6 +158,19 @@ docker compose exec vinkoll python manage.py setup_account your-username --reset
 A reset invalidates that account's existing sessions. Account creation and
 recovery use the same `setup_account` command; there is no public registration.
 
+Failed sign-ins are throttled per account, and per client address once
+`VINKOLL_TRUSTED_PROXY` names the proxy. The counters expire on their own. List
+them, or clear them when they block a sign-in that should work:
+
+```sh
+docker compose exec vinkoll python manage.py login_attempts
+docker compose exec vinkoll python manage.py login_attempts --clear
+docker compose exec vinkoll python manage.py login_attempts --clear --username your-username
+```
+
+Clearing one account keeps that account's address counter; `--clear` without
+`--username` removes every counter.
+
 ## Upgrades
 
 Before upgrading, back up the data directory as described in
@@ -136,6 +180,16 @@ rebuild a local build through the override, then start it with
 `docker compose up -d`, adding the local build override if you use one.
 `docker compose restart` reuses the running container and would keep the old image;
 migrations then apply on startup.
+
+`latest` is moved to the new release in the last step of the publishing workflow,
+so a pull taken while a release is being published can return the previous image.
+The image carries the version it was built from in its
+`org.opencontainers.image.version` label, and pinning a version tag or digest in
+`VINKOLL_IMAGE` removes the ambiguity:
+
+```sh
+docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' IMAGE
+```
 
 A release is published only after its image passes CI and the production probe;
 verify a local build with `python tools/smoke.py vinkoll:local` before deploying.

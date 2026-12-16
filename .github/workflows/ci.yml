@@ -154,9 +154,8 @@ jobs:
           push: false
           provenance: false
           tags: vinkoll:ci
-          no-cache: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
-          cache-from: type=gha,scope=ci-production
-          cache-to: type=gha,scope=ci-production,mode=max
+          # Built uncached like a release, so the audit below never reads a stale apt layer.
+          no-cache: true
           github-token: ""
       - name: Verify non-root startup, automatic migrations and HTTP serving
         run: |

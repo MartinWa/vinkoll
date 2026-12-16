@@ -44,7 +44,7 @@ def main(image):
                 "--security-opt",
                 "no-new-privileges:true",
                 "--tmpfs",
-                "/tmp:size=67108864",
+                "/tmp:size=201326592",
                 "--mount",
                 f"type=volume,src={volume},dst=/data",
                 "-p",

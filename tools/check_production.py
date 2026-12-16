@@ -80,6 +80,15 @@ def verify_serving(data_directory):
     )
     try:
         assert wait_until_healthy(child) == 200
+        # The command the image's HEALTHCHECK runs, so a broken import or a file missing from
+        # the image fails here instead of in every deployment.
+        checked = subprocess.run(
+            [sys.executable, "-m", "tools.healthcheck"],
+            env={**os.environ, "VINKOLL_ALLOWED_HOSTS": "127.0.0.1"},
+            capture_output=True,
+            check=False,
+        )
+        assert checked.returncode == 0, checked.stderr
         status, body = probe("/healthz/")
         assert json.loads(body)["status"] == "ok", body
         root, _ = probe("/")

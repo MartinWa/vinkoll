@@ -1,6 +1,8 @@
 """The deployment contract: Compose hardening, the shipped image and startup probes."""
 
 import os
+import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -50,7 +52,42 @@ def test_the_image_runs_unprivileged_and_publishes_a_healthcheck():
 
     assert "USER 1000:1000" in production
     assert "HEALTHCHECK" in production
-    assert "healthz" in production
+    assert 'CMD ["python", "-m", "tools.healthcheck"]' in production
+
+
+def test_an_unpinned_proxy_may_only_assert_the_scheme(monkeypatch):
+    monkeypatch.delenv("VINKOLL_TRUSTED_PROXY", raising=False)
+
+    assert server.proxy_trust() == ("*", {"x-forwarded-proto"})
+
+
+def test_a_pinned_proxy_may_also_name_the_client(monkeypatch):
+    monkeypatch.setenv("VINKOLL_TRUSTED_PROXY", "172.18.0.2")
+
+    assert server.proxy_trust() == ("172.18.0.2", {"x-forwarded-proto", "x-forwarded-for"})
+
+
+def test_a_trusted_proxy_that_names_nobody_is_refused(monkeypatch):
+    # Waitress compares the peer address as text, so "caddy" would trust nobody and every
+    # page would redirect.
+    monkeypatch.setenv("VINKOLL_TRUSTED_PROXY", "caddy")
+
+    with pytest.raises(RuntimeError, match="VINKOLL_TRUSTED_PROXY"):
+        server.proxy_trust()
+
+
+def test_a_trusted_proxy_is_written_the_way_the_peer_is_reported(monkeypatch):
+    monkeypatch.setenv("VINKOLL_TRUSTED_PROXY", "2001:0db8:0000:0000:0000:0000:0000:0001")
+
+    assert server.proxy_trust()[0] == "2001:db8::1"
+
+
+def test_an_ipv4_mapped_proxy_is_written_as_the_peer_is_reported(monkeypatch):
+    # Docker reports an IPv4 peer as 172.18.0.2, so the mapped spelling would trust nobody
+    # and every page would redirect.
+    monkeypatch.setenv("VINKOLL_TRUSTED_PROXY", "::ffff:172.18.0.2")
+
+    assert server.proxy_trust()[0] == "172.18.0.2"
 
 
 def test_a_writable_data_directory_passes(tmp_path, monkeypatch):
@@ -93,6 +130,25 @@ def test_the_data_directory_is_checked_before_migrating(monkeypatch):
     server.main()
 
     assert calls.index("data") < calls.index("migrate"), calls
+
+
+def test_migrating_waits_for_the_container_that_holds_the_lock(tmp_path, monkeypatch):
+    import fcntl
+
+    monkeypatch.setattr(server.settings, "DATA_DIR", tmp_path)
+    calls = []
+    monkeypatch.setattr(server, "call_command", lambda *args, **kwargs: calls.append(kwargs))
+    with open(tmp_path / ".migrate.lock", "w") as held:
+        fcntl.flock(held, fcntl.LOCK_EX)
+        worker = threading.Thread(target=server.migrate)
+        worker.start()
+        time.sleep(0.2)
+        assert calls == [], "migrating must wait for the other container"
+        fcntl.flock(held, fcntl.LOCK_UN)
+    worker.join(timeout=10)
+
+    assert not worker.is_alive(), "migrating finishes once the lock is released"
+    assert len(calls) == 2, calls
 
 
 def test_a_blank_environment_secret_falls_back_to_the_file(tmp_path, monkeypatch):
