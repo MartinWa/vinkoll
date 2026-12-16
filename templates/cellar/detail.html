@@ -24,7 +24,10 @@
       </a>
     </div>
 
-    <h1>{{ wine.name }}</h1>
+    <div class="detail-title-row">
+      <h1>{{ wine.name }}</h1>
+      {% if wine.product_url %}<a class="retailer-link" href="{{ wine.product_url }}" target="_blank" rel="noopener noreferrer">Systembolaget ↗</a>{% endif %}
+    </div>
     <p class="detail-sub">{{ wine.producer|default:'—' }} · {{ wine.volume_ml }} ml</p>
 
     <dl class="detail-facts">
@@ -40,17 +43,10 @@
         <dd>{{ wine.grapes|join:', ' }}</dd>
       </div>
       {% endif %}
-      {% if wine.retail_price != None or wine.product_url %}
+      {% if wine.retail_price != None %}
       <div>
         <dt>{% translate 'Retail price' %}</dt>
-        <dd>
-          {% if wine.retail_price != None %}
-            <span title="{% if wine.retail_price_source %}{{ wine.retail_price_source }}{% endif %}{% if wine.retail_price_retrieved_at %} · {{ wine.retail_price_retrieved_at|date:'Y-m-d H:i' }}{% endif %}">{{ wine.retail_price }} kr</span>
-          {% else %}
-            <span class="muted">{% translate 'Price unknown' %}</span>
-          {% endif %}
-          {% if wine.product_url %} · <a href="{{ wine.product_url }}" target="_blank" rel="noopener noreferrer">Systembolaget ↗</a>{% endif %}
-        </dd>
+        <dd><span title="{% if wine.retail_price_source %}{{ wine.retail_price_source }}{% endif %}{% if wine.retail_price_retrieved_at %} · {{ wine.retail_price_retrieved_at|date:'Y-m-d H:i' }}{% endif %}">{{ wine.retail_price }} kr</span></dd>
       </div>
       {% endif %}
     </dl>
