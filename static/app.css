@@ -583,7 +583,7 @@ label, .field-label {
   margin-bottom: 4px;
   color: var(--ink);
 }
-input:not([type="hidden"]):not([type="radio"]):not([type="checkbox"]):not([type="file"]),
+input:where(:not([type="hidden"]):not([type="radio"]):not([type="checkbox"]):not([type="file"])),
 select,
 textarea {
   width: 100%;
