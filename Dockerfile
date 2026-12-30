@@ -64,6 +64,7 @@ COPY manage.py /app/manage.py
 COPY vinkoll /app/vinkoll
 COPY cellar /app/cellar
 COPY core /app/core
+COPY api /app/api
 COPY integrations /app/integrations
 COPY templates /app/templates
 COPY static /app/static

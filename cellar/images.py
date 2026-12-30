@@ -13,6 +13,7 @@ from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import transaction
+from django.http import Http404
 from django.utils.translation import gettext as _
 from PIL import Image, ImageOps, UnidentifiedImageError
 
@@ -175,3 +176,22 @@ def delete_unused_wine(wine):
     wine.delete()
     # A failed catalogue transaction must leave all existing photo files intact.
     transaction.on_commit(lambda: delete_files(names))
+
+
+def display_image(wine_id):
+    """The active photo shown for a wine: a user photo before an imported one."""
+    return (
+        WineImage.objects.filter(wine_id=wine_id, active=True)
+        .order_by("-source", "-created_at", "-pk")
+        .first()
+    )
+
+
+def open_variant(image, variant):
+    """Open a served derivative; the original file is never exposed."""
+    if variant not in {"display", "thumbnail"}:
+        raise Http404
+    try:
+        return getattr(image, variant).open("rb")
+    except (FileNotFoundError, OSError) as exc:
+        raise Http404 from exc

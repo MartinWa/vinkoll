@@ -35,6 +35,10 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    # django-ninja renders its docs from bundled static assets only when it is
+    # an installed app; otherwise the Swagger UI loads CDN scripts, which the
+    # CSP blocks and the no-runtime-CDN rule forbids. It owns no models.
+    "ninja",
     "core",
     "cellar",
 ]
@@ -44,6 +48,9 @@ MIDDLEWARE = [
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.locale.LocaleMiddleware",
+    # After LocaleMiddleware: its sv activation happens first, and the API
+    # middleware's override("en") then wins for the view and its services.
+    "api.middleware.ApiEnvelopeMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",

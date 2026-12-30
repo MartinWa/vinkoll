@@ -835,3 +835,45 @@ msgstr "Från Systembolaget"
 
 msgid "Filled in by the import. Correct anything the bottle or the shelf disagrees with."
 msgstr "Ifyllt av importen. Rätta det som flaskan eller hyllan säger emot."
+
+msgid "API tokens"
+msgstr "API-token"
+
+msgid "Tokens authenticate external tools that connect to Vinkoll."
+msgstr "Token autentiserar externa verktyg som ansluter till Vinkoll."
+
+msgid "Manage tokens"
+msgstr "Hantera token"
+
+msgid "Copy this secret now. It will not be shown again."
+msgstr "Kopiera hemligheten nu. Den visas inte igen."
+
+msgid "Token name"
+msgstr "Tokenens namn"
+
+msgid "New token name…"
+msgstr "Nytt tokenamn…"
+
+msgid "Create token"
+msgstr "Skapa token"
+
+msgid "No tokens yet."
+msgstr "Inga token ännu."
+
+msgid "Revoke"
+msgstr "Återkalla"
+
+msgid "Valid"
+msgstr "Giltig"
+
+msgid "Expired"
+msgstr "Utgången"
+
+msgid "Revoked"
+msgstr "Återkallad"
+
+msgid "Token created. Copy the secret now; it is not shown again."
+msgstr "Token skapad. Kopiera hemligheten nu; den visas inte igen."
+
+msgid "Token revoked."
+msgstr "Token återkallad."
