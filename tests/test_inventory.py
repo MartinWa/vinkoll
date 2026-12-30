@@ -65,6 +65,7 @@ def test_invalid_quantity_never_writes(addition, quantity):
     assert Bottle.objects.count() == InventoryOperation.objects.count() == 0
 
 
+@pytest.mark.parametrize("operation", ["add", "edit"])
 @pytest.mark.parametrize(
     "year,price",
     [
@@ -73,10 +74,34 @@ def test_invalid_quantity_never_writes(addition, quantity):
         (2020, Decimal("-0.01")),
     ],
 )
-def test_invalid_bottle_details_never_write(addition, year, price):
-    with pytest.raises(ValidationError):
-        add_bottles(**{**addition, "vintage_year": year, "purchase_price": price})
-    assert Bottle.objects.count() == 0
+def test_invalid_bottle_details_never_write(addition, actor, wine, operation, year, price):
+    if operation == "edit":
+        # Create the bottle directly so no operation or event exists yet.
+        bottle = Bottle.objects.create(wine=wine, vintage_year=2021)
+        with pytest.raises(ValidationError) as exc:
+            edit_bottle(
+                token=uuid4(),
+                actor=actor,
+                bottle_id=bottle.pk,
+                version=bottle.version,
+                location_id=addition["location_id"],
+                vintage_year=year,
+                purchase_price=price,
+            )
+        # InventoryError and StaleBottleError also subclass ValidationError, so pin
+        # the failure to full_clean's field validation rather than a domain error.
+        field = "purchase_price" if price is not None else "vintage_year"
+        assert field in exc.value.message_dict
+        bottle.refresh_from_db()
+        assert bottle.version == 0
+        assert bottle.vintage_year == 2021
+        assert bottle.purchase_price is None
+    else:
+        bottle = None
+        with pytest.raises(ValidationError):
+            add_bottles(**{**addition, "vintage_year": year, "purchase_price": price})
+    assert Bottle.objects.count() == (1 if bottle else 0)
+    assert InventoryOperation.objects.count() == InventoryEvent.objects.count() == 0
 
 
 def test_zero_and_unknown_prices_are_distinct(addition):
@@ -188,6 +213,8 @@ def test_archived_profile_keeps_stock_but_refuses_additions(stocked, addition, w
     [
         {"purchase_price": Decimal("-1")},
         {"state": "other"},
+        {"vintage_year": 1650},
+        {"vintage_year": 2201},
     ],
 )
 def test_database_constraints_reject_invalid_bottles(wine, values):

@@ -161,6 +161,11 @@ class Bottle(models.Model):
         indexes = [models.Index(fields=["wine", "state", "location"])]
         constraints = [
             models.CheckConstraint(
+                condition=models.Q(vintage_year__isnull=True)
+                | models.Q(vintage_year__gte=1800, vintage_year__lte=2200),
+                name="bottle_vintage_year_valid",
+            ),
+            models.CheckConstraint(
                 condition=models.Q(purchase_price__isnull=True) | models.Q(purchase_price__gte=0),
                 name="bottle_price_nonnegative",
             ),
