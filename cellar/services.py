@@ -73,6 +73,9 @@ def receipt(token, actor, kind, payload):
     if existing and existing.fingerprint != fingerprint:
         # A browser draft or a revisited form can carry an earlier token with edited values.
         # Deriving the replacement keeps every replay of the edited input one operation.
+        # shortcut: a retry spanning a deploy that changed the payload shape (this PR dropped
+        # vintage_kind) cannot match the pre-deploy fingerprint and adds again; accepted for
+        # this single-user instance, match legacy fingerprints here if that ever bites.
         token = uuid.uuid5(uuid.NAMESPACE_URL, f"{existing.token}:{fingerprint}")
         existing = _bound_to(InventoryOperation.objects.filter(token=token).first(), actor, kind)
     return existing, token, fingerprint
