@@ -139,7 +139,7 @@ Write endpoints answer with the operation receipt:
 {
   "contract_version": "1.0",
   "generated_at": "2026-01-15T10:30:00Z",
-  "operation": {"token": "4aa8243d-228e-4899-8af3-61495ab32f6f", "kind": "add", "created_at": "..."},
+  "operation": {"token": "example-00000000-0000-0000-0000-000000000000", "kind": "add", "created_at": "..."},
   "bottle_ids": [17, 18]
 }
 ```
