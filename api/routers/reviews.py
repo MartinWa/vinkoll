@@ -7,7 +7,7 @@ from cellar.services import append_review
 
 from ..contract import envelope
 from ..schemas import ReviewCreateIn, ReviewListOut, WriteOut, review_item
-from . import operation_token, write_out
+from . import run_write
 
 router = Router()
 
@@ -39,12 +39,12 @@ def list_reviews(
 def append_wine_review(request, wine_id: int, payload: ReviewCreateIn):
     # The service would report an unknown wine as a validation error; it is a 404.
     Wine.objects.get(pk=wine_id)
-    operation = append_review(
-        token=operation_token(request),
-        actor=request.auth,
+    return run_write(
+        request,
+        "review",
+        append_review,
         wine_id=wine_id,
         date=payload.date,
         score=payload.score,
         notes=payload.notes,
     )
-    return write_out(operation)

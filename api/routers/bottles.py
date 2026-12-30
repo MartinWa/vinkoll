@@ -14,7 +14,7 @@ from ..schemas import (
     WriteOut,
     bottle_item,
 )
-from . import operation_token, write_out
+from . import run_write
 
 router = Router()
 
@@ -48,9 +48,10 @@ def list_bottles(
 
 @router.patch("/bottles/{bottle_id}", response=WriteOut, tags=["bottles"], summary="Edit a bottle")
 def edit_bottle_endpoint(request, bottle_id: int, payload: BottleEditIn):
-    operation = edit_bottle(
-        token=operation_token(request),
-        actor=request.auth,
+    return run_write(
+        request,
+        "edit",
+        edit_bottle,
         bottle_id=bottle_id,
         version=payload.version,
         location_id=payload.location_id,
@@ -58,19 +59,18 @@ def edit_bottle_endpoint(request, bottle_id: int, payload: BottleEditIn):
         vintage_year=payload.vintage_year,
         purchase_price=payload.purchase_price,
     )
-    return write_out(operation)
 
 
 @router.post(
     "/bottles/{bottle_id}/remove", response=WriteOut, tags=["bottles"], summary="Remove a bottle"
 )
 def remove_bottle_endpoint(request, bottle_id: int, payload: BottleRemoveIn):
-    operation = remove_bottle(
-        token=operation_token(request),
-        actor=request.auth,
+    return run_write(
+        request,
+        "remove",
+        remove_bottle,
         bottle_id=bottle_id,
         version=payload.version,
         reason=payload.reason,
         location_scope=payload.location_scope,
     )
-    return write_out(operation)

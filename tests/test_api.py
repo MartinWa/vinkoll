@@ -7,11 +7,13 @@ from decimal import Decimal
 from uuid import uuid4
 
 import pytest
+from django.contrib.staticfiles.finders import find as find_static
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client
 from django.utils import timezone
 from PIL import Image
 
+from api.routers.wines import EMBEDDED_LIST_LIMIT
 from cellar.forms import WineForm
 from cellar.images import save_wine_form
 from cellar.models import Bottle, InventoryOperation, Location, Review, Wine
@@ -609,6 +611,20 @@ def test_remove_bottle(api_client, stocked):
     bottle.refresh_from_db()
     assert bottle.state == "removed"
 
+    # Re-removing with a valid payload reaches the service's domain error:
+    # the bottle is no longer available, so the version check fails.
+    bottle.refresh_from_db()
+    assert_error(
+        post_json(
+            api_client,
+            f"/api/v1/bottles/{bottle.pk}/remove",
+            {"version": bottle.version, "reason": "loss"},
+        ),
+        409,
+        "stale_bottle",
+    )
+
+    # An unknown reason is still rejected by the input schema.
     assert_error(
         post_json(
             api_client,
@@ -765,27 +781,38 @@ def test_decimal_formatting_does_not_defeat_the_idempotency_key(api_client, wine
     assert InventoryOperation.objects.count() == 1
 
 
-def test_the_same_key_with_a_different_body_saves_a_new_operation(api_client, wine, location):
+def test_the_same_key_with_a_different_body_is_a_conflict(api_client, wine, location):
     key = "44444444-4444-4444-8444-444444444444"
     url = f"/api/v1/wines/{wine.pk}/bottles"
     first = post_json(
         api_client, url, {"location_id": location.pk, "quantity": 2}, HTTP_IDEMPOTENCY_KEY=key
     )
-    changed = post_json(
-        api_client, url, {"location_id": location.pk, "quantity": 3}, HTTP_IDEMPOTENCY_KEY=key
-    )
-    replayed = post_json(
-        api_client, url, {"location_id": location.pk, "quantity": 3}, HTTP_IDEMPOTENCY_KEY=key
-    )
-
-    assert first.status_code == changed.status_code == replayed.status_code == 200
+    assert first.status_code == 200
     first_token = first.json()["operation"]["token"]
-    changed_token = changed.json()["operation"]["token"]
-    # A changed input is a new change, and replaying it returns that operation.
-    assert first_token != changed_token
-    assert replayed.json()["operation"]["token"] == changed_token
-    assert Bottle.objects.count() == 5
-    assert InventoryOperation.objects.count() == 2
+
+    # Same key, changed body: 409 and nothing is written.
+    body = assert_error(
+        post_json(
+            api_client, url, {"location_id": location.pk, "quantity": 3}, HTTP_IDEMPOTENCY_KEY=key
+        ),
+        409,
+        "idempotency_key_reused",
+    )
+    assert (
+        body["error"]["message"]
+        == "Idempotency-Key was already used with a different request body."
+    )
+    assert Bottle.objects.count() == 2
+    assert InventoryOperation.objects.count() == 1
+
+    # The original body still replays cleanly afterwards.
+    replayed = post_json(
+        api_client, url, {"location_id": location.pk, "quantity": 2}, HTTP_IDEMPOTENCY_KEY=key
+    )
+    assert replayed.status_code == 200
+    assert replayed.json()["operation"]["token"] == first_token
+    assert Bottle.objects.count() == 2
+    assert InventoryOperation.objects.count() == 1
 
 
 def test_an_idempotency_key_is_bound_to_its_actor(api_client, wine, location, django_user_model):
@@ -800,10 +827,11 @@ def test_an_idempotency_key_is_bound_to_its_actor(api_client, wine, location, dj
     other_client.defaults["HTTP_AUTHORIZATION"] = f"Bearer {other_secret}"
     assert_error(
         post_json(other_client, url, payload, HTTP_IDEMPOTENCY_KEY=key),
-        422,
-        "validation_error",
+        409,
+        "idempotency_key_reused",
     )
     assert Bottle.objects.count() == 1
+    assert InventoryOperation.objects.count() == 1
 
 
 def test_an_idempotency_key_is_bound_to_its_operation_kind(api_client, wine, location):
@@ -815,12 +843,34 @@ def test_an_idempotency_key_is_bound_to_its_operation_kind(api_client, wine, loc
         HTTP_IDEMPOTENCY_KEY=key,
     )
     assert added.status_code == 200
+    # The same key on a different operation kind (add -> review) is a conflict.
     assert_error(
-        post_json(api_client, f"/api/v1/wines/{wine.pk}/consume", {}, HTTP_IDEMPOTENCY_KEY=key),
-        422,
-        "validation_error",
+        post_json(
+            api_client,
+            f"/api/v1/wines/{wine.pk}/reviews",
+            {"date": "2026-01-15", "notes": "x"},
+            HTTP_IDEMPOTENCY_KEY=key,
+        ),
+        409,
+        "idempotency_key_reused",
     )
     assert Bottle.objects.filter(state="available").count() == 1
+    assert Review.objects.count() == 0
+    assert InventoryOperation.objects.count() == 1
+
+
+def test_an_idempotency_key_replays_on_the_review_endpoint(api_client, wine):
+    key = "66666666-6666-4666-8666-666666666666"
+    url = f"/api/v1/wines/{wine.pk}/reviews"
+    payload = {"date": "2026-01-15", "score": 4.0, "notes": "Replay me"}
+    first = post_json(api_client, url, payload, HTTP_IDEMPOTENCY_KEY=key)
+    second = post_json(api_client, url, payload, HTTP_IDEMPOTENCY_KEY=key)
+
+    assert first.status_code == second.status_code == 200
+    assert first.json()["operation"]["token"] == second.json()["operation"]["token"]
+    assert first.json()["operation"]["kind"] == "review"
+    assert Review.objects.count() == 1
+    assert InventoryOperation.objects.count() == 1
 
 
 def test_an_oversized_body_gets_a_413_envelope(api_client):
@@ -1000,3 +1050,152 @@ def test_ui_error_messages_stay_swedish(actor, wine):
     )
     assert response.status_code == 200
     assert "Ange ett betyg eller en recensionsanteckning." in response.content.decode()
+
+
+# --- Consume parameters -------------------------------------------------------
+
+
+def test_consume_selects_a_specific_bottle(api_client, stocked, addition, actor, location):
+    add_bottles(
+        token=uuid4(),
+        actor=actor,
+        wine_id=addition["wine_id"],
+        location_id=location.pk,
+        quantity=1,
+        vintage_kind=Bottle.Vintage.YEAR,
+        vintage_year=2023,
+        purchase_price=None,
+    )
+    chosen = Bottle.objects.get(vintage_year=2023)
+    response = post_json(
+        api_client, f"/api/v1/wines/{addition['wine_id']}/consume", {"bottle_id": chosen.pk}
+    )
+    assert response.status_code == 200
+    assert response.json()["bottle_ids"] == [chosen.pk]
+    chosen.refresh_from_db()
+    assert chosen.state == "consumed"
+    assert Bottle.objects.filter(vintage_year=2021, state="available").count() == 2
+
+
+def test_consume_location_scope_picks_the_group(api_client, wine, actor):
+    first = Location.objects.create(name="Rack A")
+    second = Location.objects.create(name="Rack B")
+    for location in (first, second):
+        add_bottles(
+            token=uuid4(),
+            actor=actor,
+            wine_id=wine.pk,
+            location_id=location.pk,
+            quantity=1,
+            vintage_kind=Bottle.Vintage.YEAR,
+            vintage_year=2021,
+            purchase_price=None,
+        )
+    url = f"/api/v1/wines/{wine.pk}/consume"
+    # Same vintage and price but different locations: two groups.
+    assert_error(post_json(api_client, url, {}), 409, "choose_bottle_group")
+
+    response = post_json(api_client, url, {"location_scope": str(first.pk)})
+    assert response.status_code == 200
+    assert Bottle.objects.get(location=first).state == "consumed"
+    assert Bottle.objects.get(location=second).state == "available"
+
+    assert_error(post_json(api_client, url, {"location_scope": "bogus"}), 422, "validation_error")
+
+
+# --- Anonymous access matrix ---------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        ("get", "/api/v1/me"),
+        ("get", "/api/v1/wines"),
+        ("get", "/api/v1/wines/1"),
+        ("get", "/api/v1/wines/1/image/display"),
+        ("get", "/api/v1/bottles"),
+        ("get", "/api/v1/reviews"),
+        ("get", "/api/v1/locations"),
+        ("get", "/api/v1/timeline"),
+        ("post", "/api/v1/wines"),
+        ("post", "/api/v1/wines/import"),
+        ("post", "/api/v1/wines/1/bottles"),
+        ("post", "/api/v1/wines/1/consume"),
+        ("post", "/api/v1/wines/1/reviews"),
+        ("post", "/api/v1/bottles/1/remove"),
+        ("patch", "/api/v1/bottles/1"),
+    ],
+)
+def test_anonymous_requests_get_the_json_401(client, method, path):
+    if method == "get":
+        response = client.get(path)
+    else:
+        response = getattr(client, method)(path, data="{}", content_type="application/json")
+    assert_error(response, 401, "invalid_credentials")
+
+
+# --- UI CSRF on token revoke ---------------------------------------------------
+
+
+def test_the_ui_token_revoke_keeps_its_csrf_protection(actor):
+    token, _ = issue(actor, "revoke me")
+    client = Client(enforce_csrf_checks=True)
+    client.force_login(actor)
+    assert client.get("/settings/tokens/").status_code == 200
+    csrf_token = client.cookies["csrftoken"].value
+    url = f"/settings/tokens/{token.pk}/revoke/"
+
+    assert client.post(url).status_code == 403
+    token.refresh_from_db()
+    assert token.revoked_at is None
+
+    accepted = client.post(url, {"csrfmiddlewaretoken": csrf_token})
+    assert accepted.status_code == 302
+    token.refresh_from_db()
+    assert token.revoked_at is not None
+
+
+# --- Embedded list cap ----------------------------------------------------------
+
+
+def test_wine_detail_caps_embedded_lists(api_client, wine, actor):
+    extra = 5
+    bottles = [Bottle(wine=wine) for _ in range(EMBEDDED_LIST_LIMIT + extra)]
+    Bottle.objects.bulk_create(bottles)
+    operations = [
+        InventoryOperation(token=uuid4(), kind="review", fingerprint="x", actor=actor)
+        for _ in range(EMBEDDED_LIST_LIMIT + extra)
+    ]
+    InventoryOperation.objects.bulk_create(operations)
+    Review.objects.bulk_create(
+        [
+            Review(wine=wine, operation=operation, author=actor, notes="n")
+            for operation in operations
+        ]
+    )
+
+    body = api_client.get(f"/api/v1/wines/{wine.pk}").json()
+    assert len(body["bottles"]) == EMBEDDED_LIST_LIMIT
+    assert len(body["reviews"]) == EMBEDDED_LIST_LIMIT
+    # The most recent are kept: the oldest bottles fall outside the cap.
+    oldest_ids = {bottle.pk for bottle in bottles[:extra]}
+    returned_ids = {item["id"] for item in body["bottles"]}
+    assert not oldest_ids & returned_ids
+
+
+# --- Swagger UI assets -----------------------------------------------------------
+
+
+def test_the_docs_page_uses_local_static_assets(api_client):
+    html = api_client.get("/api/v1/docs").content.decode()
+    assert "jsdelivr" not in html.lower()
+    assert "cdn" not in html.lower()
+    assert "/static/ninja/swagger-ui-bundle.js" in html
+    assert "/static/ninja/swagger-ui.css" in html
+    assert "/static/ninja/swagger-ui-init.js" in html
+
+
+def test_the_swagger_static_assets_are_findable():
+    assert find_static("ninja/swagger-ui-bundle.js") is not None
+    assert find_static("ninja/swagger-ui.css") is not None
+    assert find_static("ninja/swagger-ui-init.js") is not None

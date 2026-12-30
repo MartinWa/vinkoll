@@ -26,11 +26,15 @@ from ..schemas import (
     review_item,
     wine_item,
 )
-from . import operation_token, write_out
+from . import run_write
 
 router = Router()
 
 AVAILABLE = Q(bottles__state=Bottle.State.AVAILABLE)
+
+# Embedded detail lists are capped so a large cellar cannot produce an
+# unbounded response; the list endpoints paginate the full history.
+EMBEDDED_LIST_LIMIT = 100
 
 
 @router.get("/wines", response=WineListOut, tags=["wines"], summary="List wines")
@@ -137,8 +141,14 @@ def wine_detail(request, wine_id: int):
     wine = Wine.objects.annotate(available_bottles=Count("bottles", filter=AVAILABLE)).get(
         pk=wine_id
     )
-    bottles = Bottle.objects.filter(wine=wine).select_related("wine", "location")
-    reviews = Review.objects.filter(wine=wine).select_related("wine", "author")
+    bottles = (
+        Bottle.objects.filter(wine=wine)
+        .select_related("wine", "location")
+        .order_by("-acquired_at", "-pk")[:EMBEDDED_LIST_LIMIT]
+    )
+    reviews = Review.objects.filter(wine=wine).select_related("wine", "author")[
+        :EMBEDDED_LIST_LIMIT
+    ]
     return {
         **envelope(),
         "wine": wine_item(wine),
@@ -163,9 +173,10 @@ def wine_photo(request, wine_id: int, variant: str):
 
 @router.post("/wines/{wine_id}/bottles", response=WriteOut, tags=["bottles"], summary="Add bottles")
 def add_wine_bottles(request, wine_id: int, payload: BottleAddIn):
-    operation = add_bottles(
-        token=operation_token(request),
-        actor=request.auth,
+    return run_write(
+        request,
+        "add",
+        add_bottles,
         wine_id=wine_id,
         location_id=payload.location_id,
         quantity=payload.quantity,
@@ -173,7 +184,6 @@ def add_wine_bottles(request, wine_id: int, payload: BottleAddIn):
         vintage_year=payload.vintage_year,
         purchase_price=payload.purchase_price,
     )
-    return write_out(operation)
 
 
 @router.post(
@@ -182,11 +192,11 @@ def add_wine_bottles(request, wine_id: int, payload: BottleAddIn):
 def consume_wine_bottle(request, wine_id: int, payload: BottleConsumeIn):
     # The service filters by wine without loading it; an unknown wine is a 404.
     Wine.objects.get(pk=wine_id)
-    operation = consume_bottle(
-        token=operation_token(request),
-        actor=request.auth,
+    return run_write(
+        request,
+        "consume",
+        consume_bottle,
         wine_id=wine_id,
         bottle_id=payload.bottle_id,
         location_scope=payload.location_scope,
     )
-    return write_out(operation)

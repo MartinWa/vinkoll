@@ -35,6 +35,10 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    # django-ninja renders its docs from bundled static assets only when it is
+    # an installed app; otherwise the Swagger UI loads CDN scripts, which the
+    # CSP blocks and the no-runtime-CDN rule forbids. It owns no models.
+    "ninja",
     "core",
     "cellar",
 ]

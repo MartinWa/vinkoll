@@ -11,7 +11,8 @@ Mint a token in the web interface under **Inställningar → API-token** (Settin
 → API tokens, the **Hantera token** button). The secret is shown once, at creation; only its SHA-256 hash and
 an 8-character prefix are stored. Revoke a token from the same page to cut off
 access immediately. A revoked token, or one whose owner account is deactivated,
-is rejected.
+is rejected. The token model has an `expires_at` column reserved for future
+use — nothing sets it yet, so tokens currently never expire.
 
 Send the secret as a bearer token on every request:
 
@@ -64,6 +65,7 @@ response.
 | 409 | `choose_bottle_group` | Several bottle groups match a consume; `details` lists the groups with their `bottle_ids` — retry with one `bottle_id` |
 | 409 | `database_busy` | SQLite was busy with another writer; retry the request |
 | 409 | `already_imported` | The Systembolaget article is already in the catalogue; `details.wine_id` names it |
+| 409 | `idempotency_key_reused` | The `Idempotency-Key` was already used with a different body, by a different user, or for a different operation kind; nothing was written |
 | 413 | `payload_too_large` | Request body over the server limit (2 MB) |
 | 422 | `validation_error` | Input failed validation; `details` lists the offending fields |
 | 422 | `invalid_article` | The article number is not digits only |
@@ -83,13 +85,13 @@ default 50) and `offset` (≥ 0) and answer with `count` (total matching),
 | --- | --- |
 | `GET /me` | Token owner's username and the token's name and prefix |
 | `GET /wines` | List wines; filters `q` (searches name, producer, origin, grapes, article number), `archived` (default false) |
-| `GET /wines/{id}` | One wine with its full profile, bottles and reviews |
+| `GET /wines/{id}` | One wine with its full profile plus its bottles and reviews, each capped at the 100 most recent (use `GET /bottles` and `GET /reviews` for the full history) |
 | `GET /wines/{id}/image/{variant}` | The wine's photo derivative (`display` or `thumbnail`, WebP); 404 when the wine has no photo. Original files are never served |
 | `POST /wines` | Create a wine (see limitations below) |
 | `POST /wines/import` | Import a Systembolaget wine by `article_number` |
 | `GET /bottles` | List bottles; filters `wine_id`, `state` (available/consumed/removed), `location_id` |
 | `PATCH /bottles/{id}` | Replace a bottle's editable fields. **All** of `version`, `location_id`, `vintage_kind`, `vintage_year`, `purchase_price` must be sent (the nullable ones may be null); an omitted field answers 422 — this is a replace, not a partial update |
-| `POST /bottles/{id}/remove` | Remove a bottle with `reason` gift/loss/adjustment and its `version` |
+| `POST /bottles/{id}/remove` | Remove a bottle with `reason` gift/loss/adjustment, its `version`, and optional `location_scope` (`all`, `unassigned` or a location id; the bottle must be inside that scope) |
 | `POST /wines/{id}/bottles` | Add bottles (`location_id`, `quantity` 1–1000, `vintage_kind`, `vintage_year`, `purchase_price`) |
 | `POST /wines/{id}/consume` | Consume one bottle; optional `bottle_id` and `location_scope` (`all`, `unassigned` or a location id) |
 | `GET /reviews` | List reviews, newest first; filter `wine_id` |
@@ -139,7 +141,7 @@ Write endpoints answer with the operation receipt:
 {
   "contract_version": "1.0",
   "generated_at": "2026-01-15T10:30:00Z",
-  "operation": {"token": "example-00000000-0000-0000-0000-000000000000", "kind": "add", "created_at": "..."},
+  "operation": {"token": "example-0000-0000-0000-0000", "kind": "add", "created_at": "..."},
   "bottle_ids": [17, 18]
 }
 ```
@@ -147,14 +149,22 @@ Write endpoints answer with the operation receipt:
 ## Idempotency
 
 Write endpoints accept an optional `Idempotency-Key` header containing a UUID.
-The key is bound to the token owner and a fingerprint of the request body: a
-retried request with the same key and an identical body returns the original
-operation and changes nothing, so a lost response is safe to retry. Without the
-header each request gets a fresh key. Reusing a key with a *different* body is
-treated as a new change, matching how the web forms behave. Wine creation
-(`POST /wines`, `POST /wines/import`) does not take an idempotency key; the
-import is naturally retried safely because the article number is unique — a
-second attempt answers `409 already_imported`.
+The key is bound to the token owner, the operation kind and a fingerprint of
+the request body:
+
+- Same key + identical body: a clean replay — the original operation is
+  returned and nothing changes, so a lost response is safe to retry.
+- Same key + different body: `409 idempotency_key_reused` and nothing is
+  written. The web forms deliberately derive a fresh operation for edited
+  drafts; the API instead rejects the reuse so a retry can never double-write.
+- Same key used by a different user token or for a different operation kind
+  (for example add-bottles then review): `409 idempotency_key_reused`.
+
+Without the header each request gets a fresh key. Wine creation (`POST /wines`,
+`POST /wines/import`) is not operation-receipt-backed — same as the web UI wine
+form — and does not take an idempotency key; the import is naturally retried
+safely because the article number is unique — a second attempt answers
+`409 already_imported`.
 
 ## Systembolaget import and reviews
 
