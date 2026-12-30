@@ -13,7 +13,6 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import IntegrityError, OperationalError
 from django.http import Http404, JsonResponse
-from django.utils.translation import gettext_lazy as _
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 from ninja import NinjaAPI
@@ -43,7 +42,7 @@ api = NinjaAPI(
 
 
 def _from_status(status, details=None):
-    code, message = STATUS_CODES.get(status, ("error", _("Request failed")))
+    code, message = STATUS_CODES.get(status, ("error", "Request failed"))
     return error_response(status, code, message, details)
 
 
@@ -112,7 +111,7 @@ def _handle_integrity_error(request, exc):
     return error_response(
         409,
         "conflict",
-        _("This change conflicts with saved data; review the input and retry."),
+        "This change conflicts with saved data; review the input and retry.",
     )
 
 
@@ -120,7 +119,7 @@ def _handle_operational_error(request, exc):
     if "locked" in str(exc).lower():
         # SQLite serializes writers; a competing write held the lock too long.
         logger.warning("Database lock during API request: %s", exc)
-        return error_response(409, "database_busy", _("The cellar is busy; retry the request."))
+        return error_response(409, "database_busy", "The cellar is busy; retry the request.")
     logger.exception("Database error during API request", exc_info=exc)
     return _from_status(500)
 

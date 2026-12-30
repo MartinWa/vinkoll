@@ -877,39 +877,3 @@ msgstr "Token skapad. Kopiera hemligheten nu; den visas inte igen."
 
 msgid "Token revoked."
 msgstr "Token återkallad."
-
-msgid "Bad request"
-msgstr "Ogiltig begäran"
-
-msgid "A valid bearer token is required"
-msgstr "En giltig bearer-token krävs"
-
-msgid "Resource not found"
-msgstr "Resursen hittades inte"
-
-msgid "Conflict"
-msgstr "Konflikt"
-
-msgid "Request body too large"
-msgstr "Förfrågans innehåll är för stort"
-
-msgid "Validation failed"
-msgstr "Valideringen misslyckades"
-
-msgid "Internal server error"
-msgstr "Internt serverfel"
-
-msgid "Request failed"
-msgstr "Begäran misslyckades"
-
-msgid "Idempotency-Key must be a UUID."
-msgstr "Idempotency-Key måste vara ett UUID."
-
-msgid "This change conflicts with saved data; review the input and retry."
-msgstr "Ändringen krockar med sparade uppgifter; granska inmatningen och försök igen."
-
-msgid "The cellar is busy; retry the request."
-msgstr "Källaren är upptagen; försök med begäran igen."
-
-msgid "Method not allowed"
-msgstr "Metoden är inte tillåten"

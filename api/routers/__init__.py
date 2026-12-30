@@ -2,8 +2,6 @@
 
 import uuid
 
-from django.utils.translation import gettext_lazy as _
-
 from cellar.models import InventoryEvent
 
 from ..contract import ApiError, envelope
@@ -21,9 +19,7 @@ def operation_token(request) -> uuid.UUID:
     try:
         return uuid.UUID(header)
     except ValueError:
-        raise ApiError(
-            400, "invalid_idempotency_key", _("Idempotency-Key must be a UUID.")
-        ) from None
+        raise ApiError(400, "invalid_idempotency_key", "Idempotency-Key must be a UUID.") from None
 
 
 def write_out(operation) -> dict:

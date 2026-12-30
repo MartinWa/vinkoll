@@ -2,7 +2,6 @@
 
 from django.db.models import Count, Q
 from django.http import FileResponse, Http404
-from django.utils.translation import gettext_lazy as _
 from ninja import Query, Router, Status
 
 from cellar import imports
@@ -14,7 +13,7 @@ from cellar.services import add_bottles, consume_bottle
 from integrations.systembolaget import client as systembolaget
 from integrations.systembolaget.client import ProviderError
 
-from ..contract import ApiError, envelope
+from ..contract import STATUS_CODES, ApiError, envelope
 from ..schemas import (
     BottleAddIn,
     BottleConsumeIn,
@@ -85,7 +84,7 @@ def create_wine(request, payload: WineCreateIn):
         }
     )
     if not form.is_valid():
-        raise ApiError(422, "validation_error", _("Validation failed"), form.errors.get_json_data())
+        raise ApiError(422, "validation_error", STATUS_CODES[422][1], form.errors.get_json_data())
     wine = save_wine_form(form)
     return Status(201, {**envelope(), "wine": wine_item(wine), "bottles": [], "reviews": []})
 
@@ -107,7 +106,7 @@ def import_wine(request, payload: WineImportIn):
         raise ApiError(
             409,
             "already_imported",
-            _("That product is already in your catalogue."),
+            "That product is already in your catalogue.",
             {"wine_id": existing.pk},
         )
     try:
@@ -121,11 +120,11 @@ def import_wine(request, payload: WineImportIn):
         raise ApiError(422, "invalid_article", imports.message("invalid_article")) from None
     if product is None or product.category != systembolaget.WINE_CATEGORY:
         # Search filters wine-only; a direct article lookup must not import anything else.
-        raise ApiError(404, "not_found", _("Systembolaget has no wine with that article number."))
+        raise ApiError(404, "not_found", "Systembolaget has no wine with that article number.")
     # The provider's own fields are the submission; correct them in the UI afterwards.
     form = ImportWineForm(data=imports.initial(product))
     if not form.is_valid():
-        raise ApiError(422, "validation_error", _("Validation failed"), form.errors.get_json_data())
+        raise ApiError(422, "validation_error", STATUS_CODES[422][1], form.errors.get_json_data())
     imports.apply_provider_fields(form.instance, product)
     wine = save_wine_form(form)
     imports.save_product_image(wine, product)

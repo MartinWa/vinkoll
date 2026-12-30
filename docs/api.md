@@ -38,14 +38,17 @@ Every response, success or error, carries the same envelope:
 ```
 
 Errors replace the payload with an `error` object. The stable,
-machine-readable part is `error.code`; `error.message` is a Swedish message for
-a human reader and may change between versions.
+machine-readable part is `error.code`; `error.message` is a plain English
+string for a human reader and may change between versions. No translation is
+involved: API responses never consult the Swedish catalogue, whatever the
+request's `Accept-Language`, so a Swedish string can never appear in an API
+response.
 
 ```json
 {
   "contract_version": "1.0",
   "generated_at": "2026-01-15T10:30:00Z",
-  "error": {"code": "validation_error", "message": "Valideringen misslyckades", "details": [...]}
+  "error": {"code": "validation_error", "message": "Validation failed", "details": [...]}
 }
 ```
 
@@ -171,5 +174,6 @@ imported provider field afterwards in the web interface.
   provider's product image itself. Photos can be read back through
   `GET /wines/{id}/image/{variant}`.
 - Request bodies are JSON only, up to the server's 2 MB limit.
-- The interface locale is Swedish, so `error.message` strings are Swedish; rely
-  on `error.code` in client logic.
+- API error messages are plain English strings; no translation is involved,
+  even though the web interface is Swedish. Rely on `error.code` in client
+  logic.

@@ -184,8 +184,13 @@ def test_the_api_root_and_unknown_paths_answer_with_the_envelope(api_client):
     assert root.status_code == 200
     assert_envelope(root.json())
 
-    assert_error(api_client.get("/api/v1/nope"), 404, "not_found")
-    assert_error(api_client.delete("/api/v1/wines"), 405, "method_not_allowed")
+    not_found = api_client.get("/api/v1/nope")
+    assert_error(not_found, 404, "not_found")
+    assert not_found.json()["error"]["message"] == "Resource not found"
+
+    not_allowed = api_client.delete("/api/v1/wines")
+    assert_error(not_allowed, 405, "method_not_allowed")
+    assert not_allowed.json()["error"]["message"] == "Method not allowed"
 
 
 # --- Reads -------------------------------------------------------------------
@@ -921,3 +926,77 @@ def test_the_image_endpoint_404s_without_a_photo(api_client, wine, private_media
 def test_the_image_endpoint_requires_the_bearer_token(client, private_media):
     wine = create_photo_wine()
     assert_error(client.get(f"/api/v1/wines/{wine.pk}/image/display"), 401, "invalid_credentials")
+
+
+# --- Error message language ---------------------------------------------------
+
+
+def test_api_error_messages_are_english(api_client, wine):
+    # A service-domain error carries its English source message, not the Swedish
+    # catalogue string — even when the client asks for Swedish.
+    body = assert_error(
+        post_json(api_client, f"/api/v1/wines/{wine.pk}/consume", {}, HTTP_ACCEPT_LANGUAGE="sv"),
+        422,
+        "validation_error",
+    )
+    assert body["error"]["message"] == "That bottle is no longer available. Nothing was changed."
+
+    body = assert_error(
+        post_json(
+            api_client,
+            f"/api/v1/wines/{wine.pk}/reviews",
+            {"date": "2026-01-15", "score": None, "notes": ""},
+        ),
+        422,
+        "validation_error",
+    )
+    assert body["error"]["message"] == "Enter a score or a review note."
+
+
+def test_api_input_validation_message_is_english(api_client, wine, location):
+    # quantity 0 is rejected by the input schema before the service sees it;
+    # the envelope message is the English source string either way.
+    body = assert_error(
+        post_json(
+            api_client,
+            f"/api/v1/wines/{wine.pk}/bottles",
+            {"location_id": location.pk, "quantity": 0},
+        ),
+        422,
+        "validation_error",
+    )
+    assert body["error"]["message"] == "Validation failed"
+
+
+def test_api_401_message_is_english(client):
+    response = client.get("/api/v1/me")
+    body = assert_error(response, 401, "invalid_credentials")
+    assert body["error"]["message"] == "A valid bearer token is required"
+
+
+def test_api_responses_declare_content_language_en(client, api_client, wine):
+    # API-owned envelope errors and service-raised errors alike.
+    assert client.get("/api/v1/me")["Content-Language"] == "en"
+    response = post_json(api_client, f"/api/v1/wines/{wine.pk}/consume", {})
+    assert response.status_code == 422
+    assert response["Content-Language"] == "en"
+    # Even a client asking for Swedish gets an English-declared response.
+    response = api_client.get("/api/v1/me", HTTP_ACCEPT_LANGUAGE="sv")
+    assert response["Content-Language"] == "en"
+
+
+def test_ui_responses_keep_content_language_sv(client):
+    response = client.get("/accounts/login/")
+    assert response.status_code == 200
+    assert response["Content-Language"] == "sv"
+
+
+def test_ui_error_messages_stay_swedish(actor, wine):
+    # The same class of service error on the web path still renders Swedish.
+    client = Client()
+    client.force_login(actor)
+    response = client.post(
+        f"/wines/{wine.pk}/reviews/add/", {"date": "2026-01-15", "score": "", "notes": ""}
+    )
+    assert response.status_code == 200
+    assert "Ange ett betyg eller en recensionsanteckning." in response.content.decode()

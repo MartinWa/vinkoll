@@ -9,7 +9,6 @@ from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
-from django.utils.translation import gettext_lazy as _
 from ninja import Schema
 from pydantic import ConfigDict, Field, field_validator
 
@@ -134,7 +133,7 @@ class ReviewCreateIn(Schema):
     def half_star_steps(cls, value):
         value = _quantize(value, "0.1")
         if value is not None and value not in [Decimal(n) / 2 for n in range(2, 11)]:
-            raise ValueError(_("Choose 1–5 stars in half-star steps."))
+            raise ValueError("Choose 1–5 stars in half-star steps.")
         return value
 
 
