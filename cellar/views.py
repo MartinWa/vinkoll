@@ -459,7 +459,6 @@ def bottle_edit(request, pk):
     back_url = reverse("wine_detail", args=[bottle.wine_id]) + context_suffix(request)
     initial = {
         "location": bottle.location,
-        "vintage_kind": bottle.vintage_kind,
         "vintage_year": bottle.vintage_year,
         "purchase_price": bottle.purchase_price,
         "version": bottle.version,
@@ -522,10 +521,10 @@ def consume(request, pk):
 
 
 def _vintage_text(values):
-    kind = values.get("vintage_kind")
-    if kind == "year" and values.get("vintage_year") is not None:
-        return str(values["vintage_year"])
-    if kind == "non_vintage":
+    year = values.get("vintage_year")
+    if year is not None:
+        return str(year)
+    if values.get("vintage_kind") == "non_vintage":
         return _("Non-vintage")
     return _("Unknown")
 

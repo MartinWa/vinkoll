@@ -55,7 +55,6 @@ def edit_bottle_endpoint(request, bottle_id: int, payload: BottleEditIn):
         bottle_id=bottle_id,
         version=payload.version,
         location_id=payload.location_id,
-        vintage_kind=payload.vintage_kind,
         vintage_year=payload.vintage_year,
         purchase_price=payload.purchase_price,
     )

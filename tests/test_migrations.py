@@ -13,7 +13,7 @@ from cellar.services import append_review
 @pytest.mark.django_db(transaction=True)
 def test_wine_schema_upgrade_preserves_existing_profiles_and_bottles(actor):
     old = [("cellar", "0001_initial")]
-    new = [("cellar", "0003_wine_tasting_profile")]
+    new = [("cellar", "0004_remove_bottle_bottle_vintage_valid_and_more")]
     executor = MigrationExecutor(connection)
     try:
         executor.migrate(old)

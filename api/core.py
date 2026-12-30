@@ -88,7 +88,6 @@ def _handle_choose_group(request, exc):
         {
             "bottle_ids": [bottle.pk for bottle in group["bottles"]],
             "count": group["count"],
-            "vintage_kind": group["bottle"].vintage_kind,
             "vintage_year": group["bottle"].vintage_year,
             "location_id": group["bottle"].location_id,
             "location_name": group["bottle"].location.name if group["bottle"].location else None,

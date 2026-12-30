@@ -53,9 +53,6 @@ msgstr "Använd bara siffror."
 msgid "General notes"
 msgstr "Allmänna anteckningar"
 
-msgid "Year"
-msgstr "Årtal"
-
 msgid "Unknown"
 msgstr "Okänd"
 
@@ -131,14 +128,11 @@ msgstr "Flaskan har ändrats. Ladda om uppgifterna innan du redigerar."
 msgid "Grapes (comma-separated)"
 msgstr "Druvor (separera med kommatecken)"
 
+msgid "Leave blank if unknown."
+msgstr "Lämna tomt om årgången är okänd."
+
 msgid "Leave blank if unknown. Zero is a valid price."
 msgstr "Lämna tomt om priset är okänt. Noll är ett giltigt pris."
-
-msgid "Enter a vintage year."
-msgstr "Ange årgångens årtal."
-
-msgid "Only enter a year when Year is selected."
-msgstr "Ange bara årtal när Årtal är valt."
 
 msgid "Wine"
 msgstr "Vin"

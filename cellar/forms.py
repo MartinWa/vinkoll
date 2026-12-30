@@ -7,7 +7,7 @@ from django.utils.translation import gettext_lazy as _
 
 from core.models import CellarSettings
 
-from .models import Bottle, InventoryEvent, Location, Review, Wine
+from .models import InventoryEvent, Location, Review, Wine
 
 PROFILE_FIELDS = [
     "name",
@@ -137,11 +137,12 @@ class BottleFieldsForm(forms.Form):
         required=False,
         empty_label=_("Unassigned"),
     )
-    vintage_kind = forms.ChoiceField(
-        label=_("Vintage"), choices=Bottle.Vintage, initial=Bottle.Vintage.UNKNOWN
-    )
     vintage_year = forms.IntegerField(
-        label=_("Vintage year"), required=False, min_value=1800, max_value=2200
+        label=_("Vintage"),
+        required=False,
+        min_value=1800,
+        max_value=2200,
+        help_text=_("Leave blank if unknown."),
     )
     purchase_price = forms.DecimalField(
         label=_("Price paid per bottle (SEK)"),
@@ -158,15 +159,6 @@ class BottleFieldsForm(forms.Form):
             Q(archived=False) | Q(pk=current_location)
         )
 
-    def clean(self):
-        data = super().clean()
-        if data.get("vintage_kind") == Bottle.Vintage.YEAR:
-            if data.get("vintage_year") is None:
-                self.add_error("vintage_year", _("Enter a vintage year."))
-        elif data.get("vintage_year") is not None:
-            self.add_error("vintage_year", _("Only enter a year when Year is selected."))
-        return data
-
     def service_data(self):
         data = self.cleaned_data.copy()
         location = data.pop("location")
@@ -179,7 +171,7 @@ class AddBottlesForm(BottleFieldsForm):
     quantity = forms.IntegerField(
         label=_("Number of bottles"), min_value=1, max_value=1000, initial=1
     )
-    field_order = ["wine", "location", "quantity", "vintage_kind", "vintage_year", "purchase_price"]
+    field_order = ["wine", "location", "quantity", "vintage_year", "purchase_price"]
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

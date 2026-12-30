@@ -66,19 +66,16 @@ def test_invalid_quantity_never_writes(addition, quantity):
 
 
 @pytest.mark.parametrize(
-    "kind,year,price",
+    "year,price",
     [
-        ("year", None, None),
-        ("unknown", 2020, None),
-        ("non_vintage", 2020, None),
-        ("unknown", None, Decimal("-0.01")),
+        (1799, None),
+        (2201, None),
+        (2020, Decimal("-0.01")),
     ],
 )
-def test_invalid_bottle_details_never_write(addition, kind, year, price):
+def test_invalid_bottle_details_never_write(addition, year, price):
     with pytest.raises(ValidationError):
-        add_bottles(
-            **{**addition, "vintage_kind": kind, "vintage_year": year, "purchase_price": price}
-        )
+        add_bottles(**{**addition, "vintage_year": year, "purchase_price": price})
     assert Bottle.objects.count() == 0
 
 
@@ -148,7 +145,6 @@ def test_edit_changes_one_bottle_and_move_preserves_count(stocked, actor, wine):
         "bottle_id": first.pk,
         "version": 0,
         "location_id": other.pk,
-        "vintage_kind": "year",
         "vintage_year": 2023,
         "purchase_price": Decimal("0.00"),
     }
@@ -190,9 +186,6 @@ def test_archived_profile_keeps_stock_but_refuses_additions(stocked, addition, w
 @pytest.mark.parametrize(
     "values",
     [
-        {"vintage_kind": "year", "vintage_year": None},
-        {"vintage_kind": "unknown", "vintage_year": 2020},
-        {"vintage_kind": "other"},
         {"purchase_price": Decimal("-1")},
         {"state": "other"},
     ],

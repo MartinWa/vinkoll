@@ -189,7 +189,6 @@ def test_stale_scoped_removal_preserves_input_and_reloads_current_location(
             bottle_id=bottle.pk,
             version=bottle.version,
             location_id=target_id,
-            vintage_kind=bottle.vintage_kind,
             vintage_year=bottle.vintage_year,
             purchase_price=bottle.purchase_price,
         )
@@ -325,7 +324,6 @@ def test_markdown_catalogue_and_inventory_scopes_include_only_correct_records(
             "token": uuid4(),
             "location_id": None,
             "quantity": 2,
-            "vintage_kind": "non_vintage",
             "vintage_year": None,
         }
     )
@@ -371,7 +369,7 @@ def test_markdown_catalogue_and_inventory_scopes_include_only_correct_records(
             assert "Europe/Stockholm" in output
             assert "Empty profile" not in output
             if scope == "unassigned":
-                assert "Non\\-vintage" in output and "Wine rack" not in output
+                assert "Unknown" in output and "Wine rack" not in output
             if total == 0:
                 assert "0 bottles available." in output
         assert "2021" in current_bottles_markdown(str(location.pk))

@@ -143,7 +143,6 @@ def main(image):
             "token": str(uuid4()),
             "wine": wine_id,
             "quantity": "2",
-            "vintage_kind": "year",
             "vintage_year": "2021",
             "purchase_price": "0",
         }
