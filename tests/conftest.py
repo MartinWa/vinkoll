@@ -3,7 +3,7 @@ from uuid import uuid4
 
 import pytest
 
-from cellar.models import Bottle, Location, Wine
+from cellar.models import Location, Wine
 from cellar.services import add_bottles
 
 
@@ -32,7 +32,6 @@ def addition(actor, wine, location):
         "wine_id": wine.pk,
         "location_id": location.pk,
         "quantity": 2,
-        "vintage_kind": Bottle.Vintage.YEAR,
         "vintage_year": 2021,
         "purchase_price": Decimal("129.50"),
     }

@@ -90,14 +90,7 @@ def current_bottles_markdown(scope="all"):
     rows = Counter()
     for bottle in bottles:
         wine = bottle.wine
-        vintage = (
-            str(bottle.vintage_year)
-            if bottle.vintage_kind == "year"
-            else {
-                "unknown": "Unknown",
-                "non_vintage": "Non-vintage",
-            }[bottle.vintage_kind]
-        )
+        vintage = str(bottle.vintage_year) if bottle.vintage_year is not None else "Unknown"
         rows[
             (
                 wine.name,

@@ -224,6 +224,7 @@ p { margin: 8px 0; }
   font-size: 14px;
 }
 .search-field input[type="search"]:focus { border-color: var(--wine); }
+.search-field input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; }
 .search-clear {
   position: absolute;
   right: 8px;
@@ -583,7 +584,7 @@ label, .field-label {
   margin-bottom: 4px;
   color: var(--ink);
 }
-input:not([type="hidden"]):not([type="radio"]):not([type="checkbox"]):not([type="file"]),
+input:where(:not([type="hidden"]):not([type="radio"]):not([type="checkbox"]):not([type="file"])),
 select,
 textarea {
   width: 100%;

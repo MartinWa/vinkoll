@@ -33,7 +33,6 @@ class ChooseBottleGroup(InventoryError):
 def bottle_groups(bottles):
     def key(bottle):
         return (
-            bottle.vintage_kind,
             bottle.vintage_year or 0,
             bottle.location_id or 0,
             str(bottle.purchase_price) if bottle.purchase_price is not None else "",
@@ -50,7 +49,6 @@ def snapshot(bottle):
     return {
         "wine_id": bottle.wine_id,
         "wine_name": bottle.wine.name,
-        "vintage_kind": bottle.vintage_kind,
         "vintage_year": bottle.vintage_year,
         "location_id": bottle.location_id,
         "location_name": bottle.location.name if bottle.location else None,
@@ -75,6 +73,9 @@ def receipt(token, actor, kind, payload):
     if existing and existing.fingerprint != fingerprint:
         # A browser draft or a revisited form can carry an earlier token with edited values.
         # Deriving the replacement keeps every replay of the edited input one operation.
+        # shortcut: a retry spanning a deploy that changed the payload shape (this PR dropped
+        # vintage_kind) cannot match the pre-deploy fingerprint and adds again; accepted for
+        # this single-user instance, match legacy fingerprints here if that ever bites.
         token = uuid.uuid5(uuid.NAMESPACE_URL, f"{existing.token}:{fingerprint}")
         existing = _bound_to(InventoryOperation.objects.filter(token=token).first(), actor, kind)
     return existing, token, fingerprint
@@ -98,14 +99,11 @@ def chosen_location(location_id, previous_id=None):
 
 
 @transaction.atomic
-def add_bottles(
-    *, token, actor, wine_id, location_id, quantity, vintage_kind, vintage_year, purchase_price
-):
+def add_bottles(*, token, actor, wine_id, location_id, quantity, vintage_year, purchase_price):
     payload = {
         "wine": wine_id,
         "location": location_id,
         "quantity": quantity,
-        "vintage_kind": vintage_kind,
         "vintage_year": vintage_year,
         "price": purchase_price,
     }
@@ -120,7 +118,6 @@ def add_bottles(
     bottle = Bottle(
         wine=wine,
         location=chosen_location(location_id),
-        vintage_kind=vintage_kind,
         vintage_year=vintage_year,
         purchase_price=purchase_price,
     )
@@ -182,9 +179,7 @@ def consume_bottle(*, token, actor, wine_id, bottle_id=None, location_scope="all
 
 
 @transaction.atomic
-def edit_bottle(
-    *, token, actor, bottle_id, version, location_id, vintage_kind, vintage_year, purchase_price
-):
+def edit_bottle(*, token, actor, bottle_id, version, location_id, vintage_year, purchase_price):
     existing, token, fingerprint = receipt(
         token,
         actor,
@@ -193,7 +188,6 @@ def edit_bottle(
             "bottle": bottle_id,
             "version": version,
             "location": location_id,
-            "vintage_kind": vintage_kind,
             "vintage_year": vintage_year,
             "price": purchase_price,
         },
@@ -205,13 +199,8 @@ def edit_bottle(
         raise StaleBottleError(_("This bottle has changed. Reload its details before editing."))
     previous = snapshot(bottle)
     moved = bottle.location_id != location_id
-    corrected = (bottle.vintage_kind, bottle.vintage_year, bottle.purchase_price) != (
-        vintage_kind,
-        vintage_year,
-        purchase_price,
-    )
+    corrected = (bottle.vintage_year, bottle.purchase_price) != (vintage_year, purchase_price)
     bottle.location = chosen_location(location_id, bottle.location_id)
-    bottle.vintage_kind = vintage_kind
     bottle.vintage_year = vintage_year
     bottle.purchase_price = purchase_price
     bottle.version += 1

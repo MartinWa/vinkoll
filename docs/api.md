@@ -90,14 +90,17 @@ default 50) and `offset` (≥ 0) and answer with `count` (total matching),
 | `POST /wines` | Create a wine (see limitations below) |
 | `POST /wines/import` | Import a Systembolaget wine by `article_number` |
 | `GET /bottles` | List bottles; filters `wine_id`, `state` (available/consumed/removed), `location_id` |
-| `PATCH /bottles/{id}` | Replace a bottle's editable fields. **All** of `version`, `location_id`, `vintage_kind`, `vintage_year`, `purchase_price` must be sent (the nullable ones may be null); an omitted field answers 422 — this is a replace, not a partial update |
+| `PATCH /bottles/{id}` | Replace a bottle's editable fields. **All** of `version`, `location_id`, `vintage_year`, `purchase_price` must be sent (the nullable ones may be null); an omitted field answers 422 — this is a replace, not a partial update |
 | `POST /bottles/{id}/remove` | Remove a bottle with `reason` gift/loss/adjustment, its `version`, and optional `location_scope` (`all`, `unassigned` or a location id; the bottle must be inside that scope) |
-| `POST /wines/{id}/bottles` | Add bottles (`location_id`, `quantity` 1–1000, `vintage_kind`, `vintage_year`, `purchase_price`) |
+| `POST /wines/{id}/bottles` | Add bottles (`location_id`, `quantity` 1–1000, `vintage_year`, `purchase_price`) |
 | `POST /wines/{id}/consume` | Consume one bottle; optional `bottle_id` and `location_scope` (`all`, `unassigned` or a location id) |
 | `GET /reviews` | List reviews, newest first; filter `wine_id` |
 | `POST /wines/{id}/reviews` | Append a review (`date`, `score`, `notes`) |
 | `GET /locations` | List locations with their archived flag |
 | `GET /timeline` | Inventory events, newest first, with operation kind, actor, reason and previous/current snapshots |
+
+A bottle's `vintage_year` is an integer from 1800 to 2200; `null` means unknown. It may be
+omitted when adding bottles, but must be sent (possibly as `null`) when replacing a bottle.
 
 Examples:
 
@@ -114,7 +117,7 @@ curl -X POST -H "Authorization: Bearer <secret>" -H "Content-Type: application/j
 
 # Add two bottles of vintage 2021 to location 3
 curl -X POST -H "Authorization: Bearer <secret>" -H "Content-Type: application/json" \
-  -d '{"location_id": 3, "quantity": 2, "vintage_kind": "year", "vintage_year": 2021, "purchase_price": "129.50"}' \
+  -d '{"location_id": 3, "quantity": 2, "vintage_year": 2021, "purchase_price": "129.50"}' \
   https://your-host/api/v1/wines/42/bottles
 
 # Consume one bottle, choosing the group the 409 answer listed
@@ -123,7 +126,7 @@ curl -X POST -H "Authorization: Bearer <secret>" -H "Content-Type: application/j
 
 # Correct a bottle; version must match the current one
 curl -X PATCH -H "Authorization: Bearer <secret>" -H "Content-Type: application/json" \
-  -d '{"version": 2, "location_id": 3, "vintage_kind": "year", "vintage_year": 2021, "purchase_price": "119.00"}' \
+  -d '{"version": 2, "location_id": 3, "vintage_year": 2021, "purchase_price": "119.00"}' \
   https://your-host/api/v1/bottles/17
 
 # Review a wine

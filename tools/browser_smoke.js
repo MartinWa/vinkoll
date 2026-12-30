@@ -37,7 +37,6 @@ async page => {
   const option = page.locator('#id_wine option').filter({hasText: 'Exempel · Pinot noir'});
   await page.locator('#id_wine').selectOption(await option.getAttribute('value'));
   await page.locator('#id_quantity').fill('2');
-  await page.locator('#id_vintage_kind').selectOption('year');
   await page.locator('#id_vintage_year').fill('2023');
   await page.locator('#id_purchase_price').fill('0');
   const originalToken = await page.locator('[name=token]').inputValue();

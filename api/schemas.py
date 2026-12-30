@@ -15,7 +15,6 @@ from pydantic import ConfigDict, Field, field_validator
 from cellar.models import Bottle, InventoryEvent, Location, Review, Wine
 
 WINE_TYPES = Literal["red", "white", "rose", "sparkling", "dessert", "fortified", "other"]
-VINTAGE_KINDS = Literal["year", "unknown", "non_vintage"]
 BOTTLE_STATES = Literal["available", "consumed", "removed"]
 REMOVAL_REASONS = Literal["gift", "loss", "adjustment"]
 LOCATION_SCOPES = r"^(all|unassigned|\d{1,19})$"
@@ -71,7 +70,6 @@ class BottleAddIn(Schema):
 
     location_id: int | None = None
     quantity: int = Field(ge=1, le=1000)
-    vintage_kind: VINTAGE_KINDS = "unknown"
     vintage_year: int | None = Field(None, ge=1800, le=2200)
     purchase_price: Decimal | None = Field(
         None, ge=0, max_digits=10, decimal_places=2, allow_inf_nan=False
@@ -101,7 +99,6 @@ class BottleEditIn(Schema):
 
     version: int = Field(ge=0)
     location_id: int | None
-    vintage_kind: VINTAGE_KINDS
     vintage_year: int | None = Field(ge=1800, le=2200)
     purchase_price: Decimal | None = Field(
         ge=0, max_digits=10, decimal_places=2, allow_inf_nan=False
@@ -179,7 +176,6 @@ class BottleItem(Schema):
     wine_name: str
     state: str
     version: int
-    vintage_kind: str
     vintage_year: int | None
     location_id: int | None
     location_name: str | None
@@ -301,7 +297,6 @@ def bottle_item(bottle: Bottle) -> dict:
         "wine_name": bottle.wine.name,
         "state": bottle.state,
         "version": bottle.version,
-        "vintage_kind": bottle.vintage_kind,
         "vintage_year": bottle.vintage_year,
         "location_id": bottle.location_id,
         "location_name": bottle.location.name if bottle.location else None,

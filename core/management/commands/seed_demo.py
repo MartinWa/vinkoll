@@ -42,7 +42,6 @@ class Command(BaseCommand):
                 wine_id=wine.pk,
                 location_id=location.pk,
                 quantity=count,
-                vintage_kind="year" if year else "non_vintage",
                 vintage_year=year,
                 purchase_price=Decimal("149.00"),
             )

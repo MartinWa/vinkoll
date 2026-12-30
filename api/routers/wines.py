@@ -180,7 +180,6 @@ def add_wine_bottles(request, wine_id: int, payload: BottleAddIn):
         wine_id=wine_id,
         location_id=payload.location_id,
         quantity=payload.quantity,
-        vintage_kind=payload.vintage_kind,
         vintage_year=payload.vintage_year,
         purchase_price=payload.purchase_price,
     )

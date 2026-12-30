@@ -124,11 +124,6 @@ class Wine(models.Model):
 
 
 class Bottle(models.Model):
-    class Vintage(models.TextChoices):
-        YEAR = "year", _("Year")
-        UNKNOWN = "unknown", _("Unknown")
-        NON_VINTAGE = "non_vintage", _("Non-vintage")
-
     class State(models.TextChoices):
         AVAILABLE = "available", _("Available")
         CONSUMED = "consumed", _("Consumed")
@@ -142,9 +137,6 @@ class Bottle(models.Model):
         blank=True,
         related_name="bottles",
         verbose_name=_("Location"),
-    )
-    vintage_kind = models.CharField(
-        _("Vintage"), max_length=20, choices=Vintage, default=Vintage.UNKNOWN
     )
     vintage_year = models.PositiveSmallIntegerField(
         _("Vintage year"),
@@ -169,12 +161,9 @@ class Bottle(models.Model):
         indexes = [models.Index(fields=["wine", "state", "location"])]
         constraints = [
             models.CheckConstraint(
-                condition=(
-                    models.Q(vintage_kind="year", vintage_year__gte=1800, vintage_year__lte=2200)
-                    & models.Q(vintage_year__isnull=False)
-                )
-                | models.Q(vintage_kind__in=["unknown", "non_vintage"], vintage_year__isnull=True),
-                name="bottle_vintage_valid",
+                condition=models.Q(vintage_year__isnull=True)
+                | models.Q(vintage_year__gte=1800, vintage_year__lte=2200),
+                name="bottle_vintage_year_valid",
             ),
             models.CheckConstraint(
                 condition=models.Q(purchase_price__isnull=True) | models.Q(purchase_price__gte=0),
@@ -188,11 +177,7 @@ class Bottle(models.Model):
 
     @property
     def vintage_label(self):
-        return (
-            self.vintage_year
-            if self.vintage_kind == self.Vintage.YEAR
-            else self.get_vintage_kind_display()
-        )
+        return self.vintage_year if self.vintage_year is not None else _("Unknown")
 
     @property
     def location_label(self):

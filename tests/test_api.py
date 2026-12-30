@@ -206,7 +206,6 @@ def test_wines_list_filters_and_counts(api_client, wine, location, actor):
         wine_id=wine.pk,
         location_id=location.pk,
         quantity=3,
-        vintage_kind=Bottle.Vintage.YEAR,
         vintage_year=2020,
         purchase_price=None,
     )
@@ -245,7 +244,6 @@ def test_wine_detail_includes_bottles_and_reviews(api_client, stocked, addition)
         "id",
         "state",
         "version",
-        "vintage_kind",
         "vintage_year",
         "location_id",
         "location_name",
@@ -266,7 +264,6 @@ def test_bottle_list_filters(api_client, stocked, addition, location):
         wine_id=other.pk,
         location_id=None,
         quantity=1,
-        vintage_kind=Bottle.Vintage.UNKNOWN,
         vintage_year=None,
         purchase_price=None,
     )
@@ -474,7 +471,6 @@ def test_add_bottles_writes_a_service_receipt_for_the_actor(api_client, wine, lo
         {
             "location_id": location.pk,
             "quantity": 2,
-            "vintage_kind": "year",
             "vintage_year": 2021,
             "purchase_price": "129.50",
         },
@@ -494,7 +490,7 @@ def test_add_bottles_writes_a_service_receipt_for_the_actor(api_client, wine, lo
 
 def test_an_idempotency_key_replay_changes_nothing(api_client, wine, location):
     key = "11111111-1111-4111-8111-111111111111"
-    payload = {"location_id": location.pk, "quantity": 2, "vintage_kind": "unknown"}
+    payload = {"location_id": location.pk, "quantity": 2}
 
     first = post_json(
         api_client, f"/api/v1/wines/{wine.pk}/bottles", payload, HTTP_IDEMPOTENCY_KEY=key
@@ -539,7 +535,6 @@ def test_consume_with_several_groups_asks_which_one(api_client, stocked, additio
         wine_id=addition["wine_id"],
         location_id=location.pk,
         quantity=1,
-        vintage_kind=Bottle.Vintage.YEAR,
         vintage_year=2023,
         purchase_price=None,
     )
@@ -568,7 +563,6 @@ def test_edit_bottle_and_the_stale_version_conflict(api_client, stocked, additio
         {
             "version": bottle.version,
             "location_id": location.pk,
-            "vintage_kind": "non_vintage",
             "vintage_year": None,
             "purchase_price": "99.90",
         },
@@ -577,7 +571,7 @@ def test_edit_bottle_and_the_stale_version_conflict(api_client, stocked, additio
     assert response.json()["operation"]["kind"] == "edit"
     bottle.refresh_from_db()
     assert bottle.version == 1
-    assert bottle.vintage_kind == "non_vintage"
+    assert bottle.vintage_year is None
     assert str(bottle.purchase_price) == "99.90"
 
     # Replaying the old version is a conflict, not a silent overwrite.
@@ -588,7 +582,6 @@ def test_edit_bottle_and_the_stale_version_conflict(api_client, stocked, additio
             {
                 "version": 0,
                 "location_id": location.pk,
-                "vintage_kind": "non_vintage",
                 "vintage_year": None,
                 "purchase_price": "99.90",
             },
@@ -693,7 +686,6 @@ def test_unknown_ids_get_404(api_client, wine, location):
             {
                 "version": 0,
                 "location_id": location.pk,
-                "vintage_kind": "unknown",
                 "vintage_year": None,
                 "purchase_price": None,
             },
@@ -746,7 +738,6 @@ def test_edit_bottle_requires_every_editable_field(api_client, stocked):
             {
                 "version": bottle.version,
                 "location_id": None,
-                "vintage_kind": "unknown",
                 "vintage_year": None,
             },
         ),
@@ -757,6 +748,78 @@ def test_edit_bottle_requires_every_editable_field(api_client, stocked):
     bottle.refresh_from_db()
     assert bottle.version == 0
     assert bottle.vintage_year == 2021
+
+
+@pytest.mark.parametrize("omitted", ["version", "location_id", "vintage_year", "purchase_price"])
+def test_edit_bottle_rejects_a_payload_missing_one_field(api_client, stocked, location, omitted):
+    bottle = Bottle.objects.filter(state="available").first()
+    payload = {
+        "version": bottle.version,
+        "location_id": location.pk,
+        "vintage_year": 2021,
+        "purchase_price": "129.50",
+    }
+    del payload[omitted]
+    assert_error(
+        patch_json(api_client, f"/api/v1/bottles/{bottle.pk}", payload),
+        422,
+        "validation_error",
+    )
+    bottle.refresh_from_db()
+    assert bottle.version == 0
+    assert bottle.vintage_year == 2021
+
+
+def test_edit_bottle_accepts_an_explicit_null_vintage_year(api_client, stocked, location):
+    # vintage_year is required but nullable: an explicit null means unknown.
+    bottle = Bottle.objects.filter(state="available").first()
+    response = patch_json(
+        api_client,
+        f"/api/v1/bottles/{bottle.pk}",
+        {
+            "version": bottle.version,
+            "location_id": location.pk,
+            "vintage_year": None,
+            "purchase_price": None,
+        },
+    )
+    assert response.status_code == 200
+    bottle.refresh_from_db()
+    assert bottle.vintage_year is None
+
+
+def test_the_removed_vintage_kind_key_is_rejected_on_bottle_writes(
+    api_client, stocked, wine, location
+):
+    # Unknown keys are rejected, not ignored — vintage_kind was dropped in favor
+    # of the single optional vintage_year.
+    assert_error(
+        post_json(
+            api_client,
+            f"/api/v1/wines/{wine.pk}/bottles",
+            {"location_id": location.pk, "quantity": 1, "vintage_kind": "non_vintage"},
+        ),
+        422,
+        "validation_error",
+    )
+    bottle = Bottle.objects.filter(state="available").first()
+    assert_error(
+        patch_json(
+            api_client,
+            f"/api/v1/bottles/{bottle.pk}",
+            {
+                "version": bottle.version,
+                "location_id": location.pk,
+                "vintage_year": None,
+                "purchase_price": None,
+                "vintage_kind": "non_vintage",
+            },
+        ),
+        422,
+        "validation_error",
+    )
+    assert Bottle.objects.count() == 2
+    assert InventoryOperation.objects.count() == 1
 
 
 def test_decimal_formatting_does_not_defeat_the_idempotency_key(api_client, wine, location):
@@ -818,7 +881,7 @@ def test_the_same_key_with_a_different_body_is_a_conflict(api_client, wine, loca
 def test_an_idempotency_key_is_bound_to_its_actor(api_client, wine, location, django_user_model):
     key = "22222222-2222-4222-8222-222222222222"
     url = f"/api/v1/wines/{wine.pk}/bottles"
-    payload = {"location_id": location.pk, "quantity": 1, "vintage_kind": "unknown"}
+    payload = {"location_id": location.pk, "quantity": 1}
     assert post_json(api_client, url, payload, HTTP_IDEMPOTENCY_KEY=key).status_code == 200
 
     other = django_user_model.objects.create_user("other-user", password="x")
@@ -1062,7 +1125,6 @@ def test_consume_selects_a_specific_bottle(api_client, stocked, addition, actor,
         wine_id=addition["wine_id"],
         location_id=location.pk,
         quantity=1,
-        vintage_kind=Bottle.Vintage.YEAR,
         vintage_year=2023,
         purchase_price=None,
     )
@@ -1087,7 +1149,6 @@ def test_consume_location_scope_picks_the_group(api_client, wine, actor):
             wine_id=wine.pk,
             location_id=location.pk,
             quantity=1,
-            vintage_kind=Bottle.Vintage.YEAR,
             vintage_year=2021,
             purchase_price=None,
         )

@@ -222,7 +222,6 @@ def test_manual_wine_and_bottle_add_are_separate(client, actor, location):
         "wine": wine.pk,
         "location": location.pk,
         "quantity": 2,
-        "vintage_kind": "unknown",
         "purchase_price": "0",
     }
     assert client.post("/bottles/add/", data).status_code == 302
@@ -238,7 +237,6 @@ def test_a_saved_addition_clears_the_draft_that_submitted_it(client, actor, wine
         "wine": wine.pk,
         "location": location.pk,
         "quantity": 1,
-        "vintage_kind": "unknown",
     }
     response = client.post("/bottles/add/", payload, follow=True)
     content = response.content.decode()
@@ -261,7 +259,6 @@ def test_invalid_form_preserves_input(client, actor, wine):
             "token": str(uuid4()),
             "wine": wine.pk,
             "quantity": -1,
-            "vintage_kind": "year",
             "vintage_year": 2021,
             "purchase_price": "129.50",
         },
@@ -422,7 +419,6 @@ def test_stale_bottle_edit_offers_discard_and_reload(client, actor, stocked, win
         "token": str(uuid4()),
         "version": 0,
         "location": location.pk,
-        "vintage_kind": "year",
         "vintage_year": 2021,
         "purchase_price": "0",
     }
@@ -432,7 +428,6 @@ def test_stale_bottle_edit_offers_discard_and_reload(client, actor, stocked, win
         bottle_id=bottle.pk,
         version=0,
         location_id=location.pk,
-        vintage_kind="year",
         vintage_year=2023,
         purchase_price=None,
     )
@@ -469,7 +464,6 @@ def test_empty_archived_location_remains_valid_after_write_and_retry(
             "token": str(uuid4()),
             "version": 0,
             "location": target.pk,
-            "vintage_kind": "year",
             "vintage_year": 2021,
             "purchase_price": "129.50",
         }
@@ -496,7 +490,6 @@ def test_committed_addition_replays_after_archiving_choices(
         "wine": wine.pk,
         "location": location.pk,
         "quantity": 2,
-        "vintage_kind": "unknown",
         "purchase_price": "0",
     }
     assert client.post("/bottles/add/", data).status_code == 302
@@ -614,7 +607,6 @@ def test_timeline_shows_concise_diffs_without_collapsibles(client, actor, stocke
         bottle_id=bottle.pk,
         version=bottle.version,
         location_id=new_location.pk,
-        vintage_kind=Bottle.Vintage.YEAR,
         vintage_year=2022,
         purchase_price=321,
     )
@@ -630,6 +622,16 @@ def test_timeline_shows_concise_diffs_without_collapsibles(client, actor, stocke
     diff_labels = {label for label, _before, _after in entry["diffs"]}
     assert len(diff_labels) == 3
     assert "2022" in html and "Upper rack" in html and "321" in html
+
+
+def test_timeline_renders_legacy_non_vintage_payloads(client, actor, stocked):
+    for event in stocked.events.all():
+        event.current = {**event.current, "vintage_kind": "non_vintage", "vintage_year": None}
+        event.save(update_fields=["current"])
+    client.force_login(actor)
+    response = client.get("/timeline/")
+    assert response.status_code == 200
+    assert "Utan årgång" in response.content.decode()
 
 
 def test_quick_review_from_detail_and_wines_return_to_origin(client, actor, wine):
@@ -678,7 +680,6 @@ def test_noop_bottle_edit_still_shows_snapshot_in_timeline(client, actor, stocke
         bottle_id=bottle.pk,
         version=bottle.version,
         location_id=bottle.location_id,
-        vintage_kind=bottle.vintage_kind,
         vintage_year=bottle.vintage_year,
         purchase_price=bottle.purchase_price,
     )
