@@ -750,6 +750,78 @@ def test_edit_bottle_requires_every_editable_field(api_client, stocked):
     assert bottle.vintage_year == 2021
 
 
+@pytest.mark.parametrize("omitted", ["version", "location_id", "vintage_year", "purchase_price"])
+def test_edit_bottle_rejects_a_payload_missing_one_field(api_client, stocked, location, omitted):
+    bottle = Bottle.objects.filter(state="available").first()
+    payload = {
+        "version": bottle.version,
+        "location_id": location.pk,
+        "vintage_year": 2021,
+        "purchase_price": "129.50",
+    }
+    del payload[omitted]
+    assert_error(
+        patch_json(api_client, f"/api/v1/bottles/{bottle.pk}", payload),
+        422,
+        "validation_error",
+    )
+    bottle.refresh_from_db()
+    assert bottle.version == 0
+    assert bottle.vintage_year == 2021
+
+
+def test_edit_bottle_accepts_an_explicit_null_vintage_year(api_client, stocked, location):
+    # vintage_year is required but nullable: an explicit null means unknown.
+    bottle = Bottle.objects.filter(state="available").first()
+    response = patch_json(
+        api_client,
+        f"/api/v1/bottles/{bottle.pk}",
+        {
+            "version": bottle.version,
+            "location_id": location.pk,
+            "vintage_year": None,
+            "purchase_price": None,
+        },
+    )
+    assert response.status_code == 200
+    bottle.refresh_from_db()
+    assert bottle.vintage_year is None
+
+
+def test_the_removed_vintage_kind_key_is_rejected_on_bottle_writes(
+    api_client, stocked, wine, location
+):
+    # Unknown keys are rejected, not ignored — vintage_kind was dropped in favor
+    # of the single optional vintage_year.
+    assert_error(
+        post_json(
+            api_client,
+            f"/api/v1/wines/{wine.pk}/bottles",
+            {"location_id": location.pk, "quantity": 1, "vintage_kind": "non_vintage"},
+        ),
+        422,
+        "validation_error",
+    )
+    bottle = Bottle.objects.filter(state="available").first()
+    assert_error(
+        patch_json(
+            api_client,
+            f"/api/v1/bottles/{bottle.pk}",
+            {
+                "version": bottle.version,
+                "location_id": location.pk,
+                "vintage_year": None,
+                "purchase_price": None,
+                "vintage_kind": "non_vintage",
+            },
+        ),
+        422,
+        "validation_error",
+    )
+    assert Bottle.objects.count() == 2
+    assert InventoryOperation.objects.count() == 1
+
+
 def test_decimal_formatting_does_not_defeat_the_idempotency_key(api_client, wine, location):
     key = "55555555-5555-4555-8555-555555555555"
     url = f"/api/v1/wines/{wine.pk}/bottles"
