@@ -12,7 +12,8 @@ from django.utils.http import urlencode
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_http_methods
 
-from core.models import CellarSettings
+from core.models import ApiToken, CellarSettings
+from core.tokens import issue as issue_api_token
 from integrations.systembolaget import client as systembolaget
 from integrations.systembolaget.client import ProviderError
 
@@ -27,9 +28,10 @@ from .forms import (
     RetireLocationForm,
     ReviewForm,
     StoreForm,
+    TokenForm,
     WineForm,
 )
-from .images import delete_unused_wine, save_wine_form
+from .images import delete_unused_wine, open_variant, save_wine_form
 from .markdown import all_wines_markdown, current_bottles_markdown
 from .models import Bottle, InventoryEvent, InventoryOperation, Location, Wine, WineImage
 from .search import card_data, search_wines
@@ -796,14 +798,12 @@ def review_add(request, pk):
 
 @require_http_methods(["GET"])
 def wine_image(request, pk, variant):
-    if variant not in {"display", "thumbnail"}:
-        raise Http404
     image = get_object_or_404(WineImage, pk=pk)
-    try:
-        file = getattr(image, variant).open("rb")
-    except (FileNotFoundError, OSError) as exc:
-        raise Http404 from exc
-    return FileResponse(file, content_type="image/webp", filename=f"wine-{image.wine_id}.webp")
+    return FileResponse(
+        open_variant(image, variant),
+        content_type="image/webp",
+        filename=f"wine-{image.wine_id}.webp",
+    )
 
 
 @require_http_methods(["GET", "POST"])
@@ -877,3 +877,52 @@ def markdown_generate(request, kind):
     else:
         raise Http404
     return render(request, "cellar/settings.html", settings_context(**extra))
+
+
+def token_list(owner):
+    now = timezone.now()
+    entries = []
+    for token in ApiToken.objects.filter(owner=owner).order_by("-created_at"):
+        revoked = token.revoked_at is not None
+        expired = token.expires_at is not None and token.expires_at <= now
+        if revoked:
+            status = _("Revoked")
+        elif expired:
+            status = _("Expired")
+        else:
+            status = _("Valid")
+        entries.append({"token": token, "status": status, "revoked": revoked})
+    return entries
+
+
+@require_http_methods(["GET", "POST"])
+def tokens_page(request):
+    form = TokenForm(request.POST if request.method == "POST" else None)
+    secret = None
+    if request.method == "POST" and form.is_valid():
+        # The token row is listed below; only the once-shown secret is needed here.
+        secret = issue_api_token(owner=request.user, name=form.cleaned_data["name"])[1]
+        saved(request, _("Token created. Copy the secret now; it is not shown again."))
+        form = TokenForm()
+    # Rendered directly rather than post/redirect/get on purpose: the one-time
+    # secret cannot survive a redirect, so a browser refresh re-submits the mint
+    # and shows a second secret while the first is lost. Accepted tradeoff.
+    return render(
+        request,
+        "cellar/tokens.html",
+        {
+            "form": form,
+            "entries": token_list(request.user),
+            "new_secret": secret,
+        },
+    )
+
+
+@require_http_methods(["POST"])
+def token_revoke(request, pk):
+    token = get_object_or_404(ApiToken, pk=pk, owner=request.user)
+    if token.revoked_at is None:
+        token.revoked_at = timezone.now()
+        token.save(update_fields=["revoked_at"])
+    saved(request, _("Token revoked."))
+    return redirect("tokens")

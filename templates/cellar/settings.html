@@ -77,6 +77,15 @@
       </div>
     </form>
   </section>
+  <section class="settings-card">
+    <div class="card-section-head">
+      <h2>{% translate 'API tokens' %}</h2>
+    </div>
+    <p class="muted compact-desc">{% translate 'Tokens authenticate external tools that connect to Vinkoll.' %}</p>
+    <div class="card-form-actions">
+      <a class="button secondary" href="{% url 'tokens' %}">{% translate 'Manage tokens' %}</a>
+    </div>
+  </section>
 </div>
 
 <section class="settings-section">

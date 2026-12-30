@@ -50,11 +50,13 @@ Sign in with `demo` / `demo`. This optional command is available only in develop
 - [Deployment](docs/deployment.md) — production Compose configuration, Caddy, runtime and account management.
 - [Development](docs/development.md) — container checks, smoke tests, browser suite, translations, CI and dependency updates.
 - [Backup and recovery](docs/backup-and-recovery.md) — manual backup, verification and restore of the data directory.
+- [API](docs/api.md) — the JSON API at `/api/v1/`, tokens, endpoints and idempotency.
 - [Security](SECURITY.md) — private vulnerability reporting and the intended deployment boundary.
 - `integrations/systembolaget/VALIDATION.md` — recorded Systembolaget integration contracts and the adapter choice.
 
 ## Project layout
 
+- `api/` — the bearer-token JSON API mounted at `/api/v1/`.
 - `cellar/` — wines, bottles, locations, history, services and views.
 - `core/` — accounts, settings, operational and management commands.
 - `vinkoll/` — project settings and the Waitress production server.

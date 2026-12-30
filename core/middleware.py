@@ -5,6 +5,13 @@ from django.utils.http import urlencode
 
 
 class CellarLoginRequiredMiddleware(LoginRequiredMiddleware):
+    def process_view(self, request, view_func, view_args, view_kwargs):
+        if request.path == "/api" or request.path.startswith("/api/"):
+            # The API authenticates with bearer tokens and answers 401 with its
+            # own JSON envelope, never with the HTML login or session-expired pages.
+            return None
+        return super().process_view(request, view_func, view_args, view_kwargs)
+
     def handle_no_permission(self, request, view_func):
         if request.method == "POST" or request.headers.get("HX-Request") == "true":
             next_url = request.get_full_path()

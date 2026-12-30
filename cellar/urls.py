@@ -23,5 +23,7 @@ urlpatterns = [
     path("settings/locations/<int:pk>/retire/", views.location_retire, name="location_retire"),
     path("settings/store/", views.store_save, name="store_save"),
     path("settings/store/search/", views.store_search, name="store_search"),
+    path("settings/tokens/", views.tokens_page, name="tokens"),
+    path("settings/tokens/<int:pk>/revoke/", views.token_revoke, name="token_revoke"),
     path("settings/markdown/<str:kind>/", views.markdown_generate, name="markdown_generate"),
 ]

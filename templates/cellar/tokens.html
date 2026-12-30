@@ -1,0 +1,49 @@
+{% extends 'base.html' %}{% load i18n %}
+{% block title %}{% translate 'API tokens' %} · Vinkoll{% endblock %}
+{% block content %}
+<section class="settings-card">
+  <div class="card-section-head">
+    <h1>{% translate 'API tokens' %}</h1>
+  </div>
+  <p class="muted compact-desc">{% translate 'Tokens authenticate external tools that connect to Vinkoll.' %}</p>
+
+  {% if new_secret %}
+  <div class="notice success" role="status">
+    <p>{% translate 'Copy this secret now. It will not be shown again.' %}</p>
+    <p><code>{{ new_secret }}</code></p>
+  </div>
+  {% endif %}
+
+  <form method="post" action="{% url 'tokens' %}" class="inline-add-form">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    {{ form.name.errors }}
+    <label for="{{ form.name.id_for_label }}" class="sr-only">{% translate 'Token name' %}</label>
+    <input type="text" name="{{ form.name.html_name }}" id="{{ form.name.id_for_label }}" value="{{ form.name.value|default:'' }}" maxlength="100" required placeholder="{% translate 'New token name…' %}">
+    <button type="submit">{% translate 'Create token' %}</button>
+  </form>
+
+  <ul class="location-list">
+    {% for entry in entries %}
+    <li>
+      <span class="location-name">{{ entry.token.name }} <span class="muted">{{ entry.token.prefix }}…</span></span>
+      <span class="muted">{{ entry.token.created_at|date:"Y-m-d" }} · {{ entry.status }}</span>
+      <div class="location-actions">
+        {% if not entry.revoked %}
+        <form method="post" action="{% url 'token_revoke' entry.token.pk %}" class="inline-form">
+          {% csrf_token %}
+          <button type="submit" class="secondary">{% translate 'Revoke' %}</button>
+        </form>
+        {% endif %}
+      </div>
+    </li>
+    {% empty %}
+    <li class="muted">{% translate 'No tokens yet.' %}</li>
+    {% endfor %}
+  </ul>
+
+  <div class="card-form-actions">
+    <a class="button secondary" href="{% url 'settings' %}">{% translate 'Back' %}</a>
+  </div>
+</section>
+{% endblock %}

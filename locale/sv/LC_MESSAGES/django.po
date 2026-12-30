@@ -835,3 +835,81 @@ msgstr "Från Systembolaget"
 
 msgid "Filled in by the import. Correct anything the bottle or the shelf disagrees with."
 msgstr "Ifyllt av importen. Rätta det som flaskan eller hyllan säger emot."
+
+msgid "API tokens"
+msgstr "API-token"
+
+msgid "Tokens authenticate external tools that connect to Vinkoll."
+msgstr "Token autentiserar externa verktyg som ansluter till Vinkoll."
+
+msgid "Manage tokens"
+msgstr "Hantera token"
+
+msgid "Copy this secret now. It will not be shown again."
+msgstr "Kopiera hemligheten nu. Den visas inte igen."
+
+msgid "Token name"
+msgstr "Tokenens namn"
+
+msgid "New token name…"
+msgstr "Nytt tokenamn…"
+
+msgid "Create token"
+msgstr "Skapa token"
+
+msgid "No tokens yet."
+msgstr "Inga token ännu."
+
+msgid "Revoke"
+msgstr "Återkalla"
+
+msgid "Valid"
+msgstr "Giltig"
+
+msgid "Expired"
+msgstr "Utgången"
+
+msgid "Revoked"
+msgstr "Återkallad"
+
+msgid "Token created. Copy the secret now; it is not shown again."
+msgstr "Token skapad. Kopiera hemligheten nu; den visas inte igen."
+
+msgid "Token revoked."
+msgstr "Token återkallad."
+
+msgid "Bad request"
+msgstr "Ogiltig begäran"
+
+msgid "A valid bearer token is required"
+msgstr "En giltig bearer-token krävs"
+
+msgid "Resource not found"
+msgstr "Resursen hittades inte"
+
+msgid "Conflict"
+msgstr "Konflikt"
+
+msgid "Request body too large"
+msgstr "Förfrågans innehåll är för stort"
+
+msgid "Validation failed"
+msgstr "Valideringen misslyckades"
+
+msgid "Internal server error"
+msgstr "Internt serverfel"
+
+msgid "Request failed"
+msgstr "Begäran misslyckades"
+
+msgid "Idempotency-Key must be a UUID."
+msgstr "Idempotency-Key måste vara ett UUID."
+
+msgid "This change conflicts with saved data; review the input and retry."
+msgstr "Ändringen krockar med sparade uppgifter; granska inmatningen och försök igen."
+
+msgid "The cellar is busy; retry the request."
+msgstr "Källaren är upptagen; försök med begäran igen."
+
+msgid "Method not allowed"
+msgstr "Metoden är inte tillåten"
