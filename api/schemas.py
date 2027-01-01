@@ -47,6 +47,7 @@ class WineCreateIn(Schema):
     region: str = Field("", max_length=200)
     grapes: list[str] = []
     volume_ml: int = Field(750, ge=1)
+    vintage_year: int | None = Field(None, ge=1800, le=2200)
     article_number: str | None = Field(None, max_length=20)
     notes: str = ""
     taste_group: str = Field("", max_length=100)
@@ -152,6 +153,7 @@ class WineItem(Schema):
     region: str
     grapes: list[str]
     volume_ml: int
+    vintage_year: int | None
     article_number: str | None
     short_article_number: str
     retail_price: Decimal | None
@@ -271,6 +273,7 @@ def wine_item(wine: Wine) -> dict:
         "region": wine.region,
         "grapes": wine.grapes,
         "volume_ml": wine.volume_ml,
+        "vintage_year": wine.vintage_year,
         "article_number": wine.article_number,
         "short_article_number": wine.short_article_number,
         "retail_price": wine.retail_price,

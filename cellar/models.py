@@ -37,6 +37,12 @@ class Wine(models.Model):
     volume_ml = models.PositiveIntegerField(
         _("Bottle size (ml)"), default=750, validators=[MinValueValidator(1)]
     )
+    vintage_year = models.PositiveSmallIntegerField(
+        _("Vintage year"),
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(1800), MaxValueValidator(2200)],
+    )
     article_number = models.CharField(
         _("Full Systembolaget article number"),
         max_length=20,
@@ -82,6 +88,11 @@ class Wine(models.Model):
             models.CheckConstraint(
                 condition=models.Q(retail_price__isnull=True) | models.Q(retail_price__gte=0),
                 name="wine_price_nonnegative",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(vintage_year__isnull=True)
+                | models.Q(vintage_year__gte=1800, vintage_year__lte=2200),
+                name="wine_vintage_year_valid",
             ),
         ]
 
@@ -238,7 +249,8 @@ class Review(models.Model):
                 condition=models.Q(score__isnull=True)
                 | models.Q(score__in=[1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5]),
                 name="review_score_half_stars",
-            )
+            ),
+            models.UniqueConstraint(fields=["wine", "author"], name="unique_review_per_user_wine"),
         ]
 
 

@@ -3,7 +3,7 @@ import uuid
 from django.contrib import messages
 from django.core.exceptions import ObjectDoesNotExist, ValidationError
 from django.db import IntegrityError, OperationalError, transaction
-from django.db.models import Count, Prefetch, Q
+from django.db.models import Count, F, Max, Prefetch, Q
 from django.http import FileResponse, Http404, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -12,7 +12,7 @@ from django.utils.http import urlencode
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_http_methods
 
-from core.models import ApiToken, CellarSettings
+from core.models import ApiToken, CellarSettings, UserCellarSettings
 from core.tokens import issue as issue_api_token
 from integrations.systembolaget import client as systembolaget
 from integrations.systembolaget.client import ProviderError
@@ -21,6 +21,7 @@ from . import imports
 from .forms import (
     AddBottlesForm,
     ConsumeForm,
+    DefaultLocationForm,
     EditBottleForm,
     ImportWineForm,
     LocationForm,
@@ -33,7 +34,7 @@ from .forms import (
 )
 from .images import delete_unused_wine, open_variant, save_wine_form
 from .markdown import all_wines_markdown, current_bottles_markdown
-from .models import Bottle, InventoryEvent, InventoryOperation, Location, Wine, WineImage
+from .models import Bottle, InventoryEvent, InventoryOperation, Location, Review, Wine, WineImage
 from .search import card_data, search_wines
 from .services import (
     ChooseBottleGroup,
@@ -43,6 +44,7 @@ from .services import (
     bottle_groups,
     consume_bottle,
     edit_bottle,
+    edit_review,
     remove_bottle,
     retire_location,
 )
@@ -57,19 +59,29 @@ def location_options(scope="all"):
 
 def validate_scope(scope):
     if scope not in {"all", "unassigned"}:
-        if (
-            not scope.isascii()
-            or not scope.isdecimal()
-            or len(scope) > 19
-            or not Location.objects.filter(pk=scope).exists()
-        ):
+        if not scope.isascii() or not scope.isdecimal() or len(scope) > 19:
             raise Http404
-        scope = str(int(scope))
+        location_id = int(scope)
+        if location_id > 2**63 - 1 or not Location.objects.filter(pk=location_id).exists():
+            raise Http404
+        scope = str(location_id)
     return scope
 
 
 def location_scope(request):
-    return validate_scope(request.GET.get("location", "all"))
+    if "location" in request.GET:
+        return validate_scope(request.GET.get("location", "all"))
+    preferences = (
+        UserCellarSettings.objects.filter(user=request.user)
+        .select_related("default_location")
+        .first()
+        if request.user.is_authenticated
+        else None
+    )
+    location = preferences.default_location if preferences else None
+    if location and not location.archived:
+        return str(location.pk)
+    return "all"
 
 
 def scoped(bottles, scope):
@@ -88,7 +100,7 @@ def with_query(url, values):
 
 
 def cellar_url(scope, query=""):
-    return with_query(reverse("cellar"), {"location": scope if scope != "all" else "", "q": query})
+    return with_query(reverse("cellar"), {"location": scope, "q": query})
 
 
 def catalogue_url(request):
@@ -97,15 +109,35 @@ def catalogue_url(request):
         {
             "archived": "1" if request.GET.get("archived") == "1" else "",
             "q": query_text(request),
+            "type": request.GET.get("type", ""),
+            "sort": request.GET.get("sort", ""),
         },
     )
 
 
-def context_suffix(request):
+def context_suffix(request, return_to=""):
     values = {"location": location_scope(request), "q": query_text(request)}
     if request.GET.get("from") == "wines":
-        values.update({"from": "wines", "archived": request.GET.get("archived", "")})
+        values.update(
+            {
+                "from": "wines",
+                "archived": request.GET.get("archived", ""),
+                "type": request.GET.get("type", ""),
+                "sort": request.GET.get("sort", ""),
+            }
+        )
+    if return_to:
+        values["return_to"] = return_to
     return "?" + urlencode(values)
+
+
+def attach_user_reviews(wines, actor):
+    reviews = Review.objects.filter(author=actor, wine_id__in=[wine.pk for wine in wines])
+    by_wine = {review.wine_id: review for review in reviews}
+    for wine in wines:
+        wine.user_review = by_wine.get(wine.pk)
+        wine.display_score = wine.user_review.score if wine.user_review else wine.latest_score
+        wine.review_token = uuid.uuid4()
 
 
 def saved(request, text, *tokens):
@@ -150,7 +182,7 @@ def cellar(request):
     for wine in wines:
         wine.available_count = counts[wine.pk]
         wine.operation_token = uuid.uuid4()
-        wine.review_token = uuid.uuid4()
+    attach_user_reviews(wines, request.user)
     locations = list(location_options(scope))
     return render(
         request,
@@ -163,36 +195,86 @@ def cellar(request):
             "scope": scope,
             "cellar_url": cellar_url(scope, query),
             "clear_url": cellar_url(scope),
+            "clear_filters_url": with_query(reverse("cellar"), {"location": "all"}),
             "q": query,
             "today": timezone.localdate().isoformat(),
             "context_suffix": context_suffix(request),
+            "review_context_suffix": context_suffix(request, "cellar"),
         },
     )
 
 
 def wines(request):
     archived = request.GET.get("archived") == "1"
-    wine_list = list(
-        card_data(search_wines(Wine.objects.filter(archived=archived), query_text(request)))
-    )
-    for wine in wine_list:
-        wine.review_token = uuid.uuid4()
+    query = query_text(request)
+    selected_type = request.GET.get("type", "").strip()
+    if selected_type and selected_type not in Wine.Type.values:
+        raise Http404
+    selected_sort = request.GET.get("sort", "title") or "title"
+    if selected_sort not in {"title", "wine_added", "bottle_added"}:
+        raise Http404
+
+    queryset = Wine.objects.filter(archived=archived)
+    if selected_type:
+        queryset = queryset.filter(wine_type=selected_type)
+    queryset = search_wines(queryset, query)
+    if selected_sort == "bottle_added":
+        queryset = queryset.annotate(latest_bottle_added=Max("bottles__acquired_at")).order_by(
+            F("latest_bottle_added").desc(nulls_last=True), "-pk"
+        )
+    elif selected_sort == "wine_added":
+        queryset = queryset.order_by("-created_at", "-pk")
+    else:
+        queryset = queryset.order_by("name", "pk")
+    wine_list = list(card_data(queryset))
+    attach_user_reviews(wine_list, request.user)
+
+    sort_value = selected_sort if selected_sort != "title" else ""
+    archived_value = "1" if archived else ""
+    context_values = {
+        "from": "wines",
+        "q": query,
+        "archived": archived_value,
+        "type": selected_type,
+        "sort": sort_value,
+    }
     return render(
         request,
         "cellar/wines.html",
         {
             "wines": wine_list,
             "archived": archived,
-            "q": query_text(request),
+            "q": query,
+            "selected_type": selected_type,
+            "selected_sort": selected_sort,
+            "type_choices": Wine.Type.choices,
+            "sort_choices": [
+                ("title", _("Title")),
+                ("wine_added", _("Wine added")),
+                ("bottle_added", _("Bottle added")),
+            ],
             "today": timezone.localdate().isoformat(),
-            "clear_url": with_query(reverse("wines"), {"archived": "1" if archived else ""}),
-            "active_url": with_query(reverse("wines"), {"q": query_text(request)}),
+            "clear_url": with_query(
+                reverse("wines"),
+                {"archived": archived_value, "type": selected_type, "sort": sort_value},
+            ),
+            "clear_filters_url": with_query(
+                reverse("wines"), {"archived": archived_value, "sort": sort_value}
+            ),
+            "active_url": with_query(
+                reverse("wines"), {"q": query, "type": selected_type, "sort": sort_value}
+            ),
             "archived_url": with_query(
-                reverse("wines"), {"q": query_text(request), "archived": "1"}
+                reverse("wines"),
+                {
+                    "q": query,
+                    "archived": "1",
+                    "type": selected_type,
+                    "sort": sort_value,
+                },
             ),
-            "context_suffix": with_query(
-                "", {"from": "wines", "q": query_text(request), "archived": "1" if archived else ""}
-            ),
+            "context_suffix": with_query("", context_values),
+            "review_context_suffix": with_query("", {**context_values, "return_to": "wines"}),
         },
     )
 
@@ -400,14 +482,21 @@ def wine_retire(request, pk):
 def wine_detail(request, pk):
     wine = get_object_or_404(card_data(Wine.objects.all()), pk=pk)
     wine.review_token = uuid.uuid4()
+    wine.user_review = Review.objects.filter(wine=wine, author=request.user).first()
+    wine.display_score = wine.user_review.score if wine.user_review else wine.latest_score
     scope = location_scope(request)
-    available = wine.bottles.filter(state=Bottle.State.AVAILABLE).select_related("wine", "location")
+    available = scoped(
+        wine.bottles.filter(state=Bottle.State.AVAILABLE).select_related("wine", "location"),
+        scope,
+    )
+    add_values = request.GET.dict()
+    add_values.update({"wine": wine.pk, "return_to": "detail", "location": scope})
     return render(
         request,
         "cellar/detail.html",
         {
             "wine": wine,
-            "groups": bottle_groups(list(scoped(available, scope))),
+            "groups": bottle_groups(list(available)),
             "total": available.count(),
             "scope": scope,
             "today": timezone.localdate().isoformat(),
@@ -416,6 +505,8 @@ def wine_detail(request, pk):
             else cellar_url(scope, query_text(request)),
             "from_wines": request.GET.get("from") == "wines",
             "context_suffix": context_suffix(request),
+            "review_context_suffix": context_suffix(request, "detail"),
+            "bottle_add_url": with_query(reverse("bottle_add"), add_values),
             "reviews": wine.reviews.select_related("author"),
         },
     )
@@ -424,17 +515,28 @@ def wine_detail(request, pk):
 @require_http_methods(["GET", "POST"])
 def bottle_add(request):
     scope = location_scope(request)
-    from_wines = request.GET.get("from") == "wines"
-    back_url = catalogue_url(request) if from_wines else cellar_url(scope, query_text(request))
+    selected_wine = None
+    selected_value = request.GET.get("wine") or request.POST.get("wine", "")
+    if selected_value.isascii() and selected_value.isdecimal() and len(selected_value) <= 19:
+        selected_id = int(selected_value)
+        if selected_id <= 2**63 - 1:
+            selected_wine = Wine.objects.filter(pk=selected_id).first()
+
+    return_to = request.POST.get("return_to") or request.GET.get("return_to")
+    if return_to == "detail" and selected_wine is not None:
+        back_url = reverse("wine_detail", args=[selected_wine.pk]) + context_suffix(request)
+    elif request.GET.get("from") == "wines":
+        back_url = catalogue_url(request)
+    else:
+        back_url = cellar_url(scope, query_text(request))
+
     initial = {}
-    selected_wine = request.GET.get("wine", "")
-    if (
-        selected_wine.isascii()
-        and selected_wine.isdecimal()
-        and len(selected_wine) <= 19
-        and Wine.objects.filter(pk=int(selected_wine), archived=False).exists()
-    ):
-        initial["wine"] = int(selected_wine)
+    if selected_wine is not None and not selected_wine.archived:
+        initial = {
+            "wine": selected_wine.pk,
+            "vintage_year": selected_wine.vintage_year,
+            "purchase_price": selected_wine.retail_price,
+        }
     form = AddBottlesForm(request.POST if request.method == "POST" else None, initial=initial)
     if request.method == "POST" and form.is_valid():
         try:
@@ -444,12 +546,20 @@ def bottle_add(request):
         else:
             saved(request, _("Bottles added."), operation.token, form.cleaned_data.get("token"))
             return redirect(back_url)
+    wine_defaults = {
+        str(option.pk): {
+            "vintage_year": option.vintage_year,
+            "purchase_price": str(option.retail_price) if option.retail_price is not None else None,
+        }
+        for option in form.fields["wine"].queryset
+    }
     return form_page(
         request,
         form,
         _("Add bottles"),
         back_url,
         no_wines=not form.is_bound and not Wine.objects.filter(archived=False).exists(),
+        wine_defaults=wine_defaults,
     )
 
 
@@ -648,12 +758,14 @@ def _timeline_entry(operation):
 def timeline(request):
     wine_id = request.GET.get("wine", "")
     reason = request.GET.get("action", "")
-    operations = InventoryOperation.objects.select_related(
-        "actor", "review__wine"
-    ).prefetch_related(
-        Prefetch(
-            "events",
-            queryset=InventoryEvent.objects.select_related("bottle"),
+    operations = (
+        InventoryOperation.objects.exclude(kind="review_edit")
+        .select_related("actor", "review__wine")
+        .prefetch_related(
+            Prefetch(
+                "events",
+                queryset=InventoryEvent.objects.select_related("bottle"),
+            )
         )
     )
     if wine_id:
@@ -692,11 +804,15 @@ def timeline(request):
     )
 
 
-def settings_context(**extra):
+def settings_context(request, **extra):
     preferences = CellarSettings.objects.filter(pk=1).first() or CellarSettings()
+    user_preferences = UserCellarSettings.objects.filter(user=request.user).first()
+    if user_preferences is None:
+        user_preferences = UserCellarSettings(user=request.user)
     return {
         "form": LocationForm(),
         "store_form": StoreForm(instance=preferences),
+        "default_location_form": DefaultLocationForm(instance=user_preferences),
         "locations": Location.objects.all(),
         "active_locations": Location.objects.filter(archived=False),
         "archived_locations": Location.objects.filter(archived=True),
@@ -713,7 +829,24 @@ def settings_page(request):
         form.save()
         saved(request, _("Location saved."))
         return redirect("settings")
-    return render(request, "cellar/settings.html", settings_context(form=form))
+    return render(request, "cellar/settings.html", settings_context(request, form=form))
+
+
+@require_http_methods(["POST"])
+def default_location_save(request):
+    preferences = UserCellarSettings.objects.filter(user=request.user).first()
+    if preferences is None:
+        preferences = UserCellarSettings(user=request.user)
+    form = DefaultLocationForm(request.POST, instance=preferences)
+    if form.is_valid():
+        form.save()
+        saved(request, _("Default location saved."))
+        return redirect("settings")
+    return render(
+        request,
+        "cellar/settings.html",
+        settings_context(request, default_location_form=form),
+    )
 
 
 @require_http_methods(["GET", "POST"])
@@ -773,26 +906,50 @@ def bottle_remove(request, pk):
     )
 
 
+def review_back_url(request, wine):
+    return_to = request.POST.get("return_to") or request.GET.get("return_to")
+    if return_to == "wines":
+        return catalogue_url(request)
+    if return_to == "cellar":
+        return cellar_url(location_scope(request), query_text(request))
+    return reverse("wine_detail", args=[wine.pk]) + context_suffix(request)
+
+
 @require_http_methods(["GET", "POST"])
 def review_add(request, pk):
     wine = get_object_or_404(Wine, pk=pk)
-    return_to = request.POST.get("return_to") or request.GET.get("return_to")
-    if return_to == "wines":
-        back_url = catalogue_url(request)
-    elif return_to == "cellar":
-        back_url = cellar_url(location_scope(request), query_text(request))
-    else:
-        back_url = reverse("wine_detail", args=[pk]) + context_suffix(request)
+    back_url = review_back_url(request, wine)
     form = ReviewForm(request.POST if request.method == "POST" else None)
     if request.method == "POST" and form.is_valid():
         try:
             operation = append_review(actor=request.user, wine_id=pk, **form.cleaned_data)
-        except (ValidationError, ObjectDoesNotExist, OperationalError) as exc:
+        except (ValidationError, ObjectDoesNotExist, OperationalError, IntegrityError) as exc:
             service_error(form, exc)
         else:
             saved(request, _("Review saved."), operation.token, form.cleaned_data.get("token"))
             return redirect(back_url)
     return form_page(request, form, _("Add review"), back_url, subtitle=wine.name)
+
+
+@require_http_methods(["GET", "POST"])
+def review_edit(request, pk, review_pk):
+    review = get_object_or_404(
+        Review.objects.select_related("wine"),
+        pk=review_pk,
+        wine_id=pk,
+        author=request.user,
+    )
+    back_url = review_back_url(request, review.wine)
+    form = ReviewForm(request.POST if request.method == "POST" else None, instance=review)
+    if request.method == "POST" and form.is_valid():
+        try:
+            operation = edit_review(actor=request.user, review_id=review.pk, **form.cleaned_data)
+        except (ValidationError, ObjectDoesNotExist, OperationalError, IntegrityError) as exc:
+            service_error(form, exc)
+        else:
+            saved(request, _("Review saved."), operation.token, form.cleaned_data.get("token"))
+            return redirect(back_url)
+    return form_page(request, form, _("Edit review"), back_url, subtitle=review.wine.name)
 
 
 @require_http_methods(["GET"])
@@ -839,7 +996,7 @@ def store_save(request):
         form.save()
         saved(request, _("Preferred store saved."))
         return redirect("settings")
-    return render(request, "cellar/settings.html", settings_context(store_form=form))
+    return render(request, "cellar/settings.html", settings_context(request, store_form=form))
 
 
 @require_http_methods(["GET"])
@@ -859,7 +1016,7 @@ def store_search(request):
     }
     if request.headers.get("HX-Request") == "true":
         return render(request, "cellar/store_search_results.html", context)
-    return render(request, "cellar/settings.html", settings_context(**context))
+    return render(request, "cellar/settings.html", settings_context(request, **context))
 
 
 @require_http_methods(["POST"])
@@ -875,7 +1032,7 @@ def markdown_generate(request, kind):
         }
     else:
         raise Http404
-    return render(request, "cellar/settings.html", settings_context(**extra))
+    return render(request, "cellar/settings.html", settings_context(request, **extra))
 
 
 def token_list(owner):

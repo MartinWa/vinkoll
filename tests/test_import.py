@@ -76,6 +76,7 @@ IMPORT_FORM = {
     "producer": "Synthetic Producer",
     "wine_type": Wine.Type.RED,
     "volume_ml": 750,
+    "vintage_year": 2021,
     "grapes_text": "Corvina, Rondinella",
     "notes": "",
 }
@@ -122,6 +123,7 @@ def test_the_preview_is_prefilled_from_the_product(signed_in, monkeypatch):
     assert response.status_code == 200
     assert 'value="Synthetic Estate"' in content
     assert 'value="750"' in content
+    assert 'value="2021"' in content
     assert 'value="9900101"' in content
     assert 'value="Italien"' in content and 'value="Trevenezie"' in content
 
@@ -138,6 +140,7 @@ def test_saving_creates_a_profile_without_bottles(signed_in, monkeypatch, actor)
             "country": "Italien",
             "region": "Trevenezie",
             "volume_ml": 750,
+            "vintage_year": 2021,
             "grapes_text": "Corvina, Rondinella",
             "notes": "",
         },
@@ -147,6 +150,7 @@ def test_saving_creates_a_profile_without_bottles(signed_in, monkeypatch, actor)
     assert response.url == f"/wines/{wine.pk}/"
     assert wine.bottles.count() == 0
     assert wine.retail_price == Decimal("129.50")
+    assert wine.vintage_year == 2021
     assert wine.retail_price_source == "Systembolaget"
     assert wine.retail_price_retrieved_at is not None
     assert wine.short_article_number == "99001"

@@ -1,7 +1,7 @@
 {% extends 'base.html' %}{% load i18n %}
 {% block content %}
 <div class="list-toolbar">
-  <form method="get" action="{% url 'wines' %}" class="toolbar-search" hx-get="{% url 'wines' %}" hx-target="#wine-results" hx-select="#wine-results" hx-swap="outerHTML" hx-push-url="true" hx-trigger="submit, input changed delay:250ms from:#q">
+  <form method="get" action="{% url 'wines' %}" class="toolbar-search" hx-get="{% url 'wines' %}" hx-target="#wine-results" hx-select="#wine-results" hx-swap="outerHTML" hx-push-url="true" hx-trigger="submit, input changed delay:250ms from:#q, change from:#type, change from:#sort">
     {% if archived %}<input type="hidden" name="archived" value="1">{% endif %}
     <label for="q" class="sr-only">{% translate 'Search saved wines' %}</label>
     <div class="search-field">
@@ -9,24 +9,33 @@
       <input type="search" id="q" name="q" value="{{ q }}" maxlength="200" placeholder="{% translate 'Search saved wines' %}" autocomplete="off">
       {% if q %}<a class="search-clear" href="{{ clear_url }}" aria-label="{% translate 'Clear search' %}">×</a>{% endif %}
     </div>
-    <noscript><button type="submit" class="secondary">{% translate 'Search' %}</button></noscript>
+    <div class="toolbar-actions">
+      <details class="filter-popover">
+        <summary class="button secondary filter-trigger">{% translate 'Filter' %}{% if archived %} <span class="filter-badge">{% translate 'Archived' %}</span>{% endif %}{% if selected_type or selected_sort != 'title' %} <span class="filter-badge">•</span>{% endif %}</summary>
+        <div class="filter-menu">
+          <label for="type" class="filter-menu-label">{% translate 'Type' %}</label>
+          <select id="type" name="type">
+            <option value="">{% translate 'All types' %}</option>
+            {% for value, label in type_choices %}<option value="{{ value }}" {% if selected_type == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+          <label for="sort" class="filter-menu-label">{% translate 'Sort' %}</label>
+          <select id="sort" name="sort">
+            {% for value, label in sort_choices %}<option value="{{ value }}" {% if selected_sort == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+          <p class="filter-menu-label">{% translate 'Status' %}</p>
+          <a href="{{ active_url }}" class="filter-option {% if not archived %}is-active{% endif %}">{% translate 'Active' %}</a>
+          <a href="{{ archived_url }}" class="filter-option {% if archived %}is-active{% endif %}">{% translate 'Archived' %}</a>
+        </div>
+      </details>
+    </div>
+    <noscript><button type="submit" class="secondary">{% translate 'Apply filters' %}</button></noscript>
   </form>
-  <div class="toolbar-actions">
-    <details class="filter-popover">
-      <summary class="button secondary filter-trigger">{% translate 'Filter' %}{% if archived %} <span class="filter-badge">{% translate 'Archived' %}</span>{% endif %}</summary>
-      <div class="filter-menu">
-        <p class="filter-menu-label">{% translate 'Status' %}</p>
-        <a href="{{ active_url }}" class="filter-option {% if not archived %}is-active{% endif %}">{% translate 'Active' %}</a>
-        <a href="{{ archived_url }}" class="filter-option {% if archived %}is-active{% endif %}">{% translate 'Archived' %}</a>
-      </div>
-    </details>
-  </div>
 </div>
 
 <div id="wine-results">
   <div class="results-meta">
     <span class="muted">{% blocktranslate count count=wines|length %}{{ count }} wine{% plural %}{{ count }} wines{% endblocktranslate %}{% if archived %} · {% translate 'Archived' %}{% endif %}</span>
-    {% if q %}<a class="text-link" href="{{ clear_url }}">{% translate 'Clear search' %}</a>{% endif %}
+    {% if q or selected_type %}<a class="text-link" href="{% if q %}{{ clear_url }}{% else %}{{ clear_filters_url }}{% endif %}">{% if q %}{% translate 'Clear search' %}{% else %}{% translate 'Clear filters' %}{% endif %}</a>{% endif %}
   </div>
   <div class="card-grid">
     {% for wine in wines %}
@@ -34,15 +43,15 @@
       {% include 'cellar/card_identity.html' %}
       <div class="card-actions">
         <a class="button secondary" href="{% url 'wine_edit' wine.pk %}{{ context_suffix }}">{% translate 'Edit' %}</a>
-        {% if not archived %}<a class="button" href="{% url 'bottle_add' %}{% if context_suffix %}{{ context_suffix }}&amp;wine={{ wine.pk }}{% else %}?wine={{ wine.pk }}&amp;from=wines{% endif %}">{% translate 'Add bottle' %}</a>{% endif %}
+        {% if not archived %}<a class="button" href="{% url 'bottle_add' %}{{ context_suffix }}&amp;wine={{ wine.pk }}">{% translate 'Add bottle' %}</a>{% endif %}
       </div>
     </article>
     {% empty %}
     <section class="empty-state">
       <h2>{% translate 'Start your wine collection' %}</h2>
-      {% if q %}
-        <p>{% translate 'No wines match your search. Clear the search or change the archive filter.' %}</p>
-        <a class="button secondary" href="{{ clear_url }}">{% translate 'Clear search' %}</a>
+      {% if q or selected_type %}
+        <p>{% translate 'No wines match your search or filters.' %}</p>
+        <a class="button secondary" href="{{ clear_filters_url }}">{% translate 'Clear search and filters' %}</a>
       {% else %}
         <p>{% translate 'Save a wine profile before adding bottles to Cellar.' %}</p>
       {% endif %}

@@ -71,6 +71,27 @@ function setupQuickReviewDialog() {
   };
 }
 
+function setupWineDefaults() {
+  const data = document.getElementById('wine-defaults');
+  const select = document.getElementById('id_wine');
+  const vintage = document.getElementById('id_vintage_year');
+  const price = document.getElementById('id_purchase_price');
+  if (!data || !select || !vintage || !price || initialized.has(select)) return;
+  let defaults;
+  try { defaults = JSON.parse(data.textContent); } catch { return; }
+  initialized.add(select);
+  const preserveSubmitted = select.form?.querySelector('.errorlist, .draft-status:not([hidden])');
+  let vintageEdited = Boolean(preserveSubmitted);
+  let priceEdited = Boolean(preserveSubmitted);
+  vintage.addEventListener('input', () => { vintageEdited = true; });
+  price.addEventListener('input', () => { priceEdited = true; });
+  select.addEventListener('change', () => {
+    const next = defaults[select.value] || {};
+    if (!vintageEdited) vintage.value = next.vintage_year ?? '';
+    if (!priceEdited) price.value = next.purchase_price ?? '';
+  });
+}
+
 function initializePage() {
   for (const marker of document.querySelectorAll('[data-completed-draft]')) {
     try { sessionStorage.removeItem(prefix + marker.dataset.completedDraft); } catch { /* Optional. */ }
@@ -95,6 +116,8 @@ function initializePage() {
       });
     }
     const draft = readDraft(key);
+    const retryActions = form.querySelector('[data-retry-actions]');
+    if (retryActions && form.querySelector('.errorlist')) retryActions.hidden = false;
     // Restore only on a new GET form; validation responses already contain the submitted values.
     if (draft && !form.querySelector('.errorlist')) {
       for (const [name, value] of draft.entries) {
@@ -108,6 +131,7 @@ function initializePage() {
       }
       const notice = form.querySelector('.draft-status');
       if (notice) notice.hidden = false;
+      if (retryActions) retryActions.hidden = false;
     }
     form.addEventListener('submit', () => {
       const entries = [...new FormData(form)].filter(([name, value]) =>
@@ -117,6 +141,7 @@ function initializePage() {
       } catch { /* The session-expired page also displays the submitted values. */ }
     });
   }
+  setupWineDefaults();
   for (const button of document.querySelectorAll('[data-copy]')) {
     if (initialized.has(button)) continue;
     initialized.add(button);

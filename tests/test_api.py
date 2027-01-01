@@ -291,21 +291,46 @@ def test_locations_list_includes_the_archived_flag(api_client, location):
     assert by_name["Cellar"]["archived"] is True
 
 
-def test_reviews_list_is_newest_first_and_filters_by_wine(api_client, wine, actor):
+def test_reviews_list_is_newest_first_and_filters_by_wine(
+    api_client, wine, actor, django_user_model
+):
     other = Wine.objects.create(name="Other")
-    for target, notes in ((wine, "first"), (other, "second"), (wine, "third")):
-        post_json(
-            api_client,
+    other_actor = django_user_model.objects.create_user("other-reviewer")
+    _, secret = issue(other_actor, "other reviewer")
+    other_client = Client()
+    other_client.defaults["HTTP_AUTHORIZATION"] = f"Bearer {secret}"
+    for client, target, notes in (
+        (api_client, wine, "first"),
+        (api_client, other, "second"),
+        (other_client, wine, "third"),
+    ):
+        response = post_json(
+            client,
             f"/api/v1/wines/{target.pk}/reviews",
             {"date": "2026-01-15", "score": None, "notes": notes},
         )
+        assert response.status_code == 200
 
     body = api_client.get("/api/v1/reviews").json()
     assert [item["notes"] for item in body["items"]] == ["third", "second", "first"]
-    assert body["items"][0]["author"] == actor.username
+    assert body["items"][0]["author"] == other_actor.username
 
     body = api_client.get(f"/api/v1/reviews?wine_id={wine.pk}").json()
     assert [item["notes"] for item in body["items"]] == ["third", "first"]
+
+
+def test_a_second_review_by_the_same_api_user_is_rejected(api_client, wine):
+    url = f"/api/v1/wines/{wine.pk}/reviews"
+    payload = {"date": "2026-01-15", "score": 4.0, "notes": "First"}
+    assert post_json(api_client, url, payload).status_code == 200
+
+    assert_error(
+        post_json(api_client, url, {**payload, "notes": "Second"}),
+        422,
+        "validation_error",
+    )
+    assert Review.objects.filter(wine=wine).count() == 1
+    assert Review.objects.get(wine=wine).notes == "First"
 
 
 def test_timeline_is_newest_first_with_operation_details(api_client, stocked, addition, actor):
@@ -349,6 +374,7 @@ def test_create_wine_maps_the_payload_and_saves(api_client):
             "wine_type": "red",
             "grapes": ["Syrah", "Grenache"],
             "volume_ml": 750,
+            "vintage_year": 2020,
             "article_number": "1234",
             "alcohol_percentage": 13.5,
         },
@@ -357,10 +383,12 @@ def test_create_wine_maps_the_payload_and_saves(api_client):
     body = response.json()
     assert_envelope(body)
     assert body["wine"]["grapes"] == ["Syrah", "Grenache"]
+    assert body["wine"]["vintage_year"] == 2020
     assert body["bottles"] == [] and body["reviews"] == []
 
     wine = Wine.objects.get(name="Created Red")
     assert wine.grapes == ["Syrah", "Grenache"]
+    assert wine.vintage_year == 2020
     assert wine.article_number == "1234"
     assert wine.alcohol_percentage == Decimal("13.5")
     assert wine.search_text
@@ -399,10 +427,12 @@ def test_import_wine_saves_the_provider_profile(api_client, monkeypatch):
     body = response.json()
     assert body["wine"]["name"] == "Provider Red"
     assert body["wine"]["retail_price"] == "149.00"
+    assert body["wine"]["vintage_year"] == 2019
 
     wine = Wine.objects.get(article_number="1234567")
     assert wine.producer == "Provider Estate"
     assert wine.retail_price == Decimal("149.00")
+    assert wine.vintage_year == 2019
     assert wine.retail_price_source == "Systembolaget"
     assert wine.aroma == "Doft"
     assert wine.taste_clocks == {"body": 7}
@@ -936,6 +966,33 @@ def test_an_idempotency_key_replays_on_the_review_endpoint(api_client, wine):
     assert InventoryOperation.objects.count() == 1
 
 
+def test_a_changed_review_body_with_the_same_key_is_a_conflict(api_client, wine):
+    key = "77777777-7777-4777-8777-777777777777"
+    url = f"/api/v1/wines/{wine.pk}/reviews"
+    payload = {"date": "2026-01-15", "score": 4.0, "notes": "Original"}
+    first = post_json(api_client, url, payload, HTTP_IDEMPOTENCY_KEY=key)
+    assert first.status_code == 200
+
+    assert_error(
+        post_json(
+            api_client,
+            url,
+            {**payload, "notes": "Changed"},
+            HTTP_IDEMPOTENCY_KEY=key,
+        ),
+        409,
+        "idempotency_key_reused",
+    )
+    assert Review.objects.get().notes == "Original"
+    assert InventoryOperation.objects.count() == 1
+
+    replayed = post_json(api_client, url, payload, HTTP_IDEMPOTENCY_KEY=key)
+    assert replayed.status_code == 200
+    assert replayed.json()["operation"]["token"] == first.json()["operation"]["token"]
+    assert Review.objects.count() == 1
+    assert InventoryOperation.objects.count() == 1
+
+
 def test_an_oversized_body_gets_a_413_envelope(api_client):
     body = json.dumps({"name": "Huge", "notes": "a" * (2 * 1024 * 1024)})
     response = api_client.post("/api/v1/wines", data=body, content_type="application/json")
@@ -970,6 +1027,7 @@ def test_the_ui_token_page_keeps_its_csrf_protection(actor):
 
 def test_wine_serializers_carry_the_full_profile(api_client, wine):
     wine.short_article_number = "1234"
+    wine.vintage_year = 2021
     wine.sugar_g_per_100ml = Decimal("0.3")
     wine.packaging = "Flaska"
     wine.colour = "Ruby"
@@ -986,6 +1044,7 @@ def test_wine_serializers_carry_the_full_profile(api_client, wine):
     listed = api_client.get("/api/v1/wines").json()["items"][0]
     for body in (detail, listed):
         assert body["notes"] == "Cellar note"
+        assert body["vintage_year"] == 2021
         assert body["colour"] == "Ruby"
         assert body["aroma"] == "Doft"
         assert body["taste"] == "Smak"
@@ -1219,19 +1278,26 @@ def test_the_ui_token_revoke_keeps_its_csrf_protection(actor):
 # --- Embedded list cap ----------------------------------------------------------
 
 
-def test_wine_detail_caps_embedded_lists(api_client, wine, actor):
+def test_wine_detail_caps_embedded_lists(api_client, wine, django_user_model):
     extra = 5
     bottles = [Bottle(wine=wine) for _ in range(EMBEDDED_LIST_LIMIT + extra)]
     Bottle.objects.bulk_create(bottles)
+    django_user_model.objects.bulk_create(
+        [
+            django_user_model(username=f"cap-reviewer-{index}")
+            for index in range(EMBEDDED_LIST_LIMIT + extra)
+        ]
+    )
+    users = list(django_user_model.objects.filter(username__startswith="cap-reviewer-"))
     operations = [
-        InventoryOperation(token=uuid4(), kind="review", fingerprint="x", actor=actor)
-        for _ in range(EMBEDDED_LIST_LIMIT + extra)
+        InventoryOperation(token=uuid4(), kind="review", fingerprint="x", actor=user)
+        for user in users
     ]
     InventoryOperation.objects.bulk_create(operations)
     Review.objects.bulk_create(
         [
-            Review(wine=wine, operation=operation, author=actor, notes="n")
-            for operation in operations
+            Review(wine=wine, operation=operation, author=user, notes="n")
+            for operation, user in zip(operations, users, strict=True)
         ]
     )
 

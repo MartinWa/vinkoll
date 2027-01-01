@@ -75,6 +75,7 @@ def create_wine(request, payload: WineCreateIn):
             "region": payload.region,
             "grapes_text": ", ".join(payload.grapes),
             "volume_ml": payload.volume_ml,
+            "vintage_year": payload.vintage_year,
             "article_number": payload.article_number or "",
             "notes": payload.notes,
             "taste_group": payload.taste_group,

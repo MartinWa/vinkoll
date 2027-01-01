@@ -40,3 +40,17 @@ class CellarSettings(models.Model):
         constraints = [
             models.CheckConstraint(condition=models.Q(id=1), name="single_cellar_settings")
         ]
+
+
+class UserCellarSettings(models.Model):
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="cellar_preferences"
+    )
+    default_location = models.ForeignKey(
+        "cellar.Location",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name=_("Default location"),
+    )

@@ -14,7 +14,28 @@
       <button type="submit">{% translate 'Save' %}</button>
     </form>
 
-    <ul class="location-list">
+    <form method="post" action="{% url 'default_location_save' %}" data-preserve-form class="default-location-form">
+      {% csrf_token %}
+      {{ default_location_form.non_field_errors }}
+      <div class="field-cell">
+        {{ default_location_form.default_location.errors }}
+        {{ default_location_form.default_location.label_tag }}
+        {{ default_location_form.default_location }}
+      </div>
+      <p class="draft-status muted" role="status" hidden>
+        {% translate 'Your unsaved input has been restored. Review it before saving.' %}
+      </p>
+      <div class="card-form-actions" data-retry-actions hidden>
+        <button type="submit">{% translate 'Save' %}</button>
+      </div>
+      <noscript>
+        <div class="card-form-actions">
+          <button type="submit">{% translate 'Save' %}</button>
+        </div>
+      </noscript>
+    </form>
+
+    <ul class="location-list settings-location-list">
       {% for location in active_locations %}
       <li>
         <span class="location-name">{{ location.name }}</span>
