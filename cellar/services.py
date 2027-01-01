@@ -20,6 +20,10 @@ class InventoryError(ValidationError):
     pass
 
 
+class ChangedReceiptError(InventoryError):
+    """The supplied receipt was already used for different input."""
+
+
 class StaleBottleError(InventoryError):
     pass
 
@@ -266,6 +270,7 @@ def remove_bottle(*, token, actor, bottle_id, version, reason, location_scope="a
 
 @transaction.atomic
 def append_review(*, token, actor, wine_id, date, score, notes):
+    submitted_token = token
     existing, token, fingerprint = receipt(
         token,
         actor,
@@ -279,6 +284,11 @@ def append_review(*, token, actor, wine_id, date, score, notes):
     )
     if existing:
         return existing
+    if Review.objects.filter(wine_id=wine_id, author=actor).exists():
+        message = _("You already have a review for this wine. Edit your existing review instead.")
+        if token != submitted_token:
+            raise ChangedReceiptError(message)
+        raise InventoryError(message)
     operation = new_operation(token, actor, "review", fingerprint)
     review = Review(
         wine_id=wine_id, operation=operation, author=actor, date=date, score=score, notes=notes
@@ -287,6 +297,28 @@ def append_review(*, token, actor, wine_id, date, score, notes):
         raise InventoryError(_("Enter a score or a review note."))
     review.full_clean()
     review.save()
+    return operation
+
+
+@transaction.atomic
+def edit_review(*, token, actor, review_id, date, score, notes):
+    existing, token, fingerprint = receipt(
+        token,
+        actor,
+        "review_edit",
+        {"review": review_id, "date": date, "score": score, "notes": notes},
+    )
+    if existing:
+        return existing
+    review = Review.objects.get(pk=review_id, author=actor)
+    review.date = date
+    review.score = score
+    review.notes = notes
+    if score is None and not notes.strip():
+        raise InventoryError(_("Enter a score or a review note."))
+    review.full_clean()
+    operation = new_operation(token, actor, "review_edit", fingerprint)
+    review.save(update_fields=["date", "score", "notes"])
     return operation
 
 

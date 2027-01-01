@@ -18,7 +18,7 @@
           <option value="unassigned" {% if scope == 'unassigned' %}selected{% endif %}>{% translate 'Unassigned' %}</option>
           {% for location in locations %}<option value="{{ location.pk }}" {% if scope == location.pk|stringformat:'s' %}selected{% endif %}>{{ location.name }}{% if location.archived %} · {% translate 'Archived' %}{% endif %}</option>{% endfor %}
         </select>
-        {% if scope != 'all' %}<a class="filter-option" href="{% url 'cellar' %}?q={{ q|urlencode }}">{% translate 'All locations' %}</a>{% endif %}
+        {% if scope != 'all' %}<a class="filter-option" href="{{ clear_filters_url }}{% if q %}&amp;q={{ q|urlencode }}{% endif %}">{% translate 'All locations' %}</a>{% endif %}
       </div>
     </details>
     {% else %}
@@ -31,7 +31,7 @@
 <div id="cellar-results">
   <div class="results-meta">
     <span class="muted">{% blocktranslate count count=wines|length %}{{ count }} wine{% plural %}{{ count }} wines{% endblocktranslate %} · {% blocktranslate count count=bottle_count %}{{ count }} available bottle{% plural %}{{ count }} available bottles{% endblocktranslate %}</span>
-    {% if scope != 'all' or q %}<a class="text-link" href="{% url 'cellar' %}">{% translate 'Clear search and filters' %}</a>{% endif %}
+    {% if scope != 'all' or q %}<a class="text-link" href="{{ clear_filters_url }}">{% translate 'Clear search and filters' %}</a>{% endif %}
   </div>
   <div class="card-grid">
     {% for wine in wines %}
@@ -47,7 +47,7 @@
       <h2>{% translate 'Room for something good' %}</h2>
       {% if q or scope != 'all' %}
         <p>{% translate 'No wines match your search and filters. Clear the search or choose All locations.' %}</p>
-        <a class="button secondary" href="{% url 'cellar' %}">{% translate 'Clear search and filters' %}</a>
+        <a class="button secondary" href="{{ clear_filters_url }}">{% translate 'Clear search and filters' %}</a>
       {% else %}
         <p>{% translate 'No bottles at this location. Add bottles from your wine catalogue.' %}</p>
         <a class="button secondary" href="{% url 'wines' %}">{% translate 'Open Wines' %} →</a>

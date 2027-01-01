@@ -1,3 +1,4 @@
+import re
 from datetime import date
 from decimal import Decimal
 from unittest.mock import patch
@@ -111,7 +112,7 @@ def test_half_star_validation_in_form_and_database(client, actor, wine, score):
         Review.objects.create(wine=wine, author=actor, operation=operation, score=score)
 
 
-def test_reviews_append_retry_safely_keep_history_and_show_latest_unrated(client, actor, wine):
+def test_review_add_retry_and_duplicate_are_safe(client, actor, wine):
     client.force_login(actor)
     url = f"/wines/{wine.pk}/reviews/add/"
     data = review_data(wine)
@@ -119,21 +120,95 @@ def test_reviews_append_retry_safely_keep_history_and_show_latest_unrated(client
     assert client.post(url, data).status_code == 302
     assert wine.reviews.count() == 1
     assert card_data(Wine.objects.all()).get().latest_score == Decimal("3.5")
-    assert (
-        client.post(url, review_data(wine, score="", notes="A note without a score")).status_code
-        == 302
-    )
-    assert card_data(Wine.objects.all()).get().latest_score is None
-    wine.notes = "General notes edited"
-    wine.save()
-    assert wine.reviews.count() == 2
-    original = wine.reviews.last()
-    assert original.score == Decimal("3.5") and original.notes == "Bright acidity"
+
+    duplicate = client.post(url, review_data(wine, score="", notes="A second review"))
+    assert duplicate.status_code == 200 and duplicate.context["form"].errors
+    assert wine.reviews.count() == 1
+    assert card_data(Wine.objects.all()).get().latest_score == Decimal("3.5")
     timeline = client.get("/timeline/", {"wine": wine.pk, "action": "review"})
-    assert len(timeline.context["operations"]) == 2
+    assert len(timeline.context["operations"]) == 1
     assert "Bright acidity" in timeline.content.decode()
     assert client.post(url, review_data(wine, score="", notes="")).context["form"].errors
     assert client.get(f"/wines/{wine.pk}/retire/").context["action"] == "archive"
+
+
+def test_review_edit_updates_the_existing_review_and_retries(
+    client, actor, wine, django_user_model
+):
+    client.force_login(actor)
+    client.post(f"/wines/{wine.pk}/reviews/add/", review_data(wine))
+    review = wine.reviews.get()
+    url = f"/wines/{wine.pk}/reviews/{review.pk}/edit/"
+    page = client.get(url)
+    assert page.status_code == 200 and page.context["form"].instance.pk == review.pk
+    assert "Redigera recension" in page.content.decode()
+
+    data = review_data(wine, score="", notes="Updated note")
+    assert client.post(url, data).status_code == 302
+    assert client.post(url, data).status_code == 302
+    review.refresh_from_db()
+    assert wine.reviews.count() == 1
+    assert review.score is None and review.notes == "Updated note"
+    assert InventoryOperation.objects.filter(kind="review_edit").count() == 1
+    assert card_data(Wine.objects.all()).get().latest_score is None
+
+    detail = client.get(f"/wines/{wine.pk}/")
+    assert url in detail.content.decode() and "Redigera recension" in detail.content.decode()
+    timeline = client.get("/timeline/")
+    assert timeline.status_code == 200 and len(timeline.context["operations"]) == 1
+    assert "Updated note" in timeline.content.decode()
+
+    other = django_user_model.objects.create_user("other-reviewer")
+    client.force_login(other)
+    assert client.get(url).status_code == 404
+
+
+@pytest.mark.parametrize("score", [Decimal(n) / 2 for n in range(2, 11)])
+def test_review_edit_selects_the_saved_score(client, actor, wine, score):
+    append_review(
+        token=uuid4(),
+        actor=actor,
+        wine_id=wine.pk,
+        date=date(2026, 11, 10),
+        score=score,
+        notes="Saved score",
+    )
+    review = wine.reviews.get()
+    client.force_login(actor)
+
+    response = client.get(f"/wines/{wine.pk}/reviews/{review.pk}/edit/")
+
+    selected = re.findall(
+        r'<option value="[^"]+" selected>([^<]+)</option>', response.content.decode()
+    )
+    assert selected == [f"{score:g}/5"]
+
+
+@pytest.mark.parametrize(
+    ("score", "visible_score"),
+    [(Decimal("3.0"), "3/5"), (Decimal("3.5"), "3,5/5")],
+)
+def test_own_review_keeps_score_visible_and_accessible(
+    client, actor, stocked, wine, score, visible_score
+):
+    append_review(
+        token=uuid4(),
+        actor=actor,
+        wine_id=wine.pk,
+        date=date(2026, 11, 10),
+        score=score,
+        notes="Saved score",
+    )
+    client.force_login(actor)
+
+    for url in ("/", "/wines/", f"/wines/{wine.pk}/"):
+        html = client.get(url).content.decode()
+        rating = re.search(r'<span class="rating-text">(.*?)</span>', html, re.S).group(1)
+        label = re.search(r'class="rating-trigger"[^>]*aria-label="([^"]+)"', html, re.S).group(1)
+
+        assert rating == f"{visible_score} · Redigera recension"
+        assert visible_score.removesuffix("/5") in label
+        assert "Redigera recension" in label
 
 
 @pytest.mark.parametrize("reason", ["gift", "loss", "adjustment"])
@@ -304,7 +379,7 @@ def test_shared_preferred_store_preserves_leading_zeroes(client, actor):
 
 
 def test_markdown_catalogue_and_inventory_scopes_include_only_correct_records(
-    client, actor, addition, wine, location
+    client, actor, addition, wine, location, django_user_model
 ):
     wine.notes = "First line\nSecond line <script>"
     wine.grapes = ["Riesling"]
@@ -337,9 +412,10 @@ def test_markdown_catalogue_and_inventory_scopes_include_only_correct_records(
         score=Decimal("3.5"),
         notes="Review one\nReview two",
     )
+    other_actor = django_user_model.objects.create_user("second-reviewer")
     append_review(
         token=uuid4(),
-        actor=actor,
+        actor=other_actor,
         wine_id=wine.pk,
         date=date(2026, 11, 11),
         score=None,

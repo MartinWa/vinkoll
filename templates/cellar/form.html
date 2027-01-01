@@ -18,6 +18,7 @@
     <a class="button" href="{% url 'wine_create' %}">{% translate 'Add wine' %}</a>
   </div>
   {% else %}
+  {% if wine_defaults %}{{ wine_defaults|json_script:"wine-defaults" }}{% endif %}
   <form method="post" {% if form.is_multipart %}enctype="multipart/form-data"{% endif %} data-preserve-form class="modern-form">
     {% csrf_token %}
     {{ form.non_field_errors }}
@@ -66,6 +67,11 @@
         {{ form.volume_ml.errors }}
         {{ form.volume_ml.label_tag }}
         {{ form.volume_ml }}
+      </div>
+      <div class="field-cell">
+        {{ form.vintage_year.errors }}
+        {{ form.vintage_year.label_tag }}
+        {{ form.vintage_year }}
       </div>
 
       {% if not form.article_number.is_hidden %}

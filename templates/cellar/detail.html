@@ -20,9 +20,12 @@
       {% if wine.archived %}<span class="status-pill status-archived">{% translate 'Archived' %}</span>{% endif %}
       {% if wine.is_organic %}<span class="status-pill status-organic">{% translate 'Organic' %}</span>{% endif %}
       {% if wine.is_discontinued %}<span class="status-pill status-archived">{% translate 'Discontinued' %}</span>{% endif %}
-      <a href="{% url 'review_add' wine.pk %}{{ context_suffix }}" class="rating-trigger" data-star-review data-wine-name="{{ wine.name }}" data-review-url="{% url 'review_add' wine.pk %}{{ context_suffix }}" data-token="{{ wine.review_token }}" data-current-score="{% if wine.latest_score != None %}{{ wine.latest_score|unlocalize }}{% endif %}" aria-label="{% if wine.latest_score != None %}{% blocktranslate with name=wine.name score=wine.latest_score|floatformat:'-1' %}Review {{ name }}, rated {{ score }} out of 5{% endblocktranslate %}{% else %}{% blocktranslate with name=wine.name %}Review {{ name }}{% endblocktranslate %}{% endif %}">
-        <span class="stars-display" aria-hidden="true">{% for n in '12345' %}<span class="star{% if wine.latest_score != None and forloop.counter <= wine.latest_score %} is-full{% endif %}">★</span>{% endfor %}</span>
-        <span class="rating-text">{% if wine.latest_score != None %}{{ wine.latest_score|floatformat:'-1' }}/5{% else %}{% translate 'Rate' %}{% endif %}</span>
+      <a href="{% if wine.user_review %}{% url 'review_edit' wine.pk wine.user_review.pk %}{% else %}{% url 'review_add' wine.pk %}{% endif %}{{ review_context_suffix }}"
+         class="rating-trigger"
+         {% if not wine.user_review %}data-star-review data-wine-name="{{ wine.name }}" data-review-url="{% url 'review_add' wine.pk %}{{ review_context_suffix }}" data-token="{{ wine.review_token }}" data-current-score="{% if wine.display_score != None %}{{ wine.display_score|unlocalize }}{% endif %}"{% endif %}
+         aria-label="{% if wine.display_score != None %}{% blocktranslate with name=wine.name score=wine.display_score|floatformat:'-1' %}Review {{ name }}, rated {{ score }} out of 5{% endblocktranslate %}{% if wine.user_review %} · {% translate 'Edit review' %}{% endif %}{% elif wine.user_review %}{% blocktranslate with name=wine.name %}Edit review for {{ name }}{% endblocktranslate %}{% else %}{% blocktranslate with name=wine.name %}Review {{ name }}{% endblocktranslate %}{% endif %}">
+        <span class="stars-display" aria-hidden="true">{% for n in '12345' %}<span class="star{% if wine.display_score != None and forloop.counter <= wine.display_score %} is-full{% endif %}">★</span>{% endfor %}</span>
+        <span class="rating-text">{% if wine.display_score != None %}{{ wine.display_score|floatformat:'-1' }}/5{% if wine.user_review %} · {% translate 'Edit review' %}{% endif %}{% elif wine.user_review %}{% translate 'Edit review' %}{% else %}{% translate 'Rate' %}{% endif %}</span>
       </a>
     </div>
 
@@ -102,7 +105,8 @@
 
 <div class="detail-columns">
   <section class="settings-card">
-    <div class="section-head-row">
+    <div class="section-head-row bottles-section-head">
+      {% if not wine.archived %}<a class="button secondary compact-btn" href="{{ bottle_add_url }}"><span aria-hidden="true">+</span> {% translate 'Add bottles' %}</a>{% endif %}
       <h2>{% translate 'Available bottles' %} <span class="count-pill">{{ total }}</span></h2>
     </div>
     <div class="bottle-groups">
@@ -133,7 +137,11 @@
   <section class="settings-card reviews">
     <div class="section-head-row">
       <h2>{% translate 'Reviews' %}</h2>
-      <a class="button secondary compact-btn" href="{% url 'review_add' wine.pk %}{{ context_suffix }}">{% translate 'Add review' %}</a>
+      {% if wine.user_review %}
+      <a class="button secondary compact-btn" href="{% url 'review_edit' wine.pk wine.user_review.pk %}{{ review_context_suffix }}">{% translate 'Edit review' %}</a>
+      {% else %}
+      <a class="button secondary compact-btn" href="{% url 'review_add' wine.pk %}{{ review_context_suffix }}">{% translate 'Add review' %}</a>
+      {% endif %}
     </div>
     <div class="review-list">
       {% for review in reviews %}

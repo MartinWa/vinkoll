@@ -95,12 +95,14 @@ default 50) and `offset` (≥ 0) and answer with `count` (total matching),
 | `POST /wines/{id}/bottles` | Add bottles (`location_id`, `quantity` 1–1000, `vintage_year`, `purchase_price`) |
 | `POST /wines/{id}/consume` | Consume one bottle; optional `bottle_id` and `location_scope` (`all`, `unassigned` or a location id) |
 | `GET /reviews` | List reviews, newest first; filter `wine_id` |
-| `POST /wines/{id}/reviews` | Append a review (`date`, `score`, `notes`) |
+| `POST /wines/{id}/reviews` | Add the token owner's review (`date`, `score`, `notes`); one review per owner and wine, so a second answers 422 `validation_error` |
 | `GET /locations` | List locations with their archived flag |
 | `GET /timeline` | Inventory events, newest first, with operation kind, actor, reason and previous/current snapshots |
 
 A bottle's `vintage_year` is an integer from 1800 to 2200; `null` means unknown. It may be
 omitted when adding bottles, but must be sent (possibly as `null`) when replacing a bottle.
+Wine responses also include the profile's optional `vintage_year` in the same range, and
+`POST /wines` accepts it when creating a profile.
 
 Examples:
 
@@ -172,13 +174,14 @@ safely because the article number is unique — a second attempt answers
 ## Systembolaget import and reviews
 
 `POST /wines/import` mirrors the web import: the provider lookup, the profile
-fields Systembolaget publishes (price, alcohol, sugar, taste group, packaging,
-colour, taste, serving, taste scales, organic/discontinued flags), the product
-image and the aroma sentence. Systembolaget exposes **no customer ratings** —
-the API cannot import them, and none are stored. Review `score` values are the
-household's own tasting notes on a 1–5 scale in half-star steps (1, 1.5, … 5);
-a review may carry a note without a score, but not an empty both. Correct any
-imported provider field afterwards in the web interface.
+fields Systembolaget publishes (vintage, price, alcohol, sugar, taste group,
+packaging, colour, taste, serving, taste scales, organic/discontinued flags), the
+product image and the aroma sentence. Systembolaget exposes **no customer
+ratings** — the API cannot import them, and none are stored. Review `score`
+values are the household's own tasting notes on a 1–5 scale in half-star steps
+(1, 1.5, … 5); a review may carry a note without a score, but not an empty both.
+Each token owner can add one review per wine. Correct any imported provider field
+afterwards in the web interface.
 
 ## Limitations
 

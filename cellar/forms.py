@@ -5,7 +5,7 @@ from django import forms
 from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 
-from core.models import CellarSettings
+from core.models import CellarSettings, UserCellarSettings
 
 from .models import InventoryEvent, Location, Review, Wine
 
@@ -17,6 +17,7 @@ PROFILE_FIELDS = [
     "region",
     "grapes_text",
     "volume_ml",
+    "vintage_year",
     "article_number",
     "notes",
     "photo",
@@ -224,7 +225,9 @@ class ReviewForm(forms.ModelForm):
         decimal_places=1,
         widget=forms.Select(
             choices=[("", _("Unrated"))]
-            + [(str(Decimal(value) / 2), f"{Decimal(value) / 2:g}/5") for value in range(2, 11)],
+            + [
+                (f"{Decimal(value) / 2:.1f}", f"{Decimal(value) / 2:g}/5") for value in range(2, 11)
+            ],
             attrs={"data-score-control": ""},
         ),
         help_text=_("1–5 stars in half-star steps. A note can be saved without a score."),
@@ -305,6 +308,18 @@ class StoreForm(forms.ModelForm):
     class Meta:
         model = CellarSettings
         fields = ["store_id", "store_name"]
+
+
+class DefaultLocationForm(forms.ModelForm):
+    class Meta:
+        model = UserCellarSettings
+        fields = ["default_location"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["default_location"].widget.attrs["data-auto-submit"] = ""
+        self.fields["default_location"].queryset = Location.objects.filter(archived=False)
+        self.fields["default_location"].empty_label = _("No default")
 
 
 class TokenForm(forms.Form):

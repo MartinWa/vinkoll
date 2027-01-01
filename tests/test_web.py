@@ -13,7 +13,7 @@ from django.utils import timezone
 from cellar.forms import ImportWineForm, LocationForm, WineForm
 from cellar.models import Bottle, InventoryEvent, InventoryOperation, Location, Wine
 from cellar.services import add_bottles, append_review, edit_bottle, retire_location
-from core.models import LoginAttempt
+from core.models import LoginAttempt, UserCellarSettings
 from core.version import REPOSITORY_URL, app_version
 from core.views import username_key
 
@@ -525,6 +525,23 @@ def test_expired_consumption_returns_to_a_get_page(client, actor, wine):
     assert response.context["login_url"] == "/accounts/login/?next=%2F%3Flocation%3Dall"
 
 
+def test_expired_default_location_returns_to_settings(client, actor, location):
+    client.force_login(actor)
+    Session.objects.all().delete()
+
+    response = client.post("/settings/default-location/", {"default_location": location.pk})
+
+    assert response.status_code == 401
+    assert response.context["login_url"] == "/accounts/login/?next=%2Fsettings%2F"
+    assert not UserCellarSettings.objects.filter(user=actor).exists()
+    login = client.post(
+        response.context["login_url"],
+        {"username": actor.username, "password": "test-password-for-fixtures"},
+    )
+    assert login.status_code == 302 and login.url == "/settings/"
+    assert client.get(login.url).status_code == 200
+
+
 def test_two_accounts_share_inventory(client, django_user_model, stocked):
     other = django_user_model.objects.create_user("second-account")
     client.force_login(other)
@@ -634,7 +651,9 @@ def test_timeline_renders_legacy_non_vintage_payloads(client, actor, stocked):
     assert "Utan årgång" in response.content.decode()
 
 
-def test_quick_review_from_detail_and_wines_return_to_origin(client, actor, wine):
+def test_quick_review_from_detail_and_wines_return_to_origin(
+    client, actor, wine, django_user_model
+):
     client.force_login(actor)
     detail_html = client.get(f"/wines/{wine.pk}/").content.decode()
     assert 'name="return_to" value="detail"' in detail_html
@@ -653,7 +672,10 @@ def test_quick_review_from_detail_and_wines_return_to_origin(client, actor, wine
     assert from_detail.status_code == 302
     assert from_detail.url.startswith(f"/wines/{wine.pk}/")
 
-    from_wines = client.post(
+    other = django_user_model.objects.create_user("other-reviewer")
+    other_client = Client()
+    other_client.force_login(other)
+    from_wines = other_client.post(
         f"/wines/{wine.pk}/reviews/add/?q=Example",
         {
             "token": str(uuid4()),
@@ -666,6 +688,9 @@ def test_quick_review_from_detail_and_wines_return_to_origin(client, actor, wine
     assert from_wines.status_code == 302
     assert from_wines.url == "/wines/?q=Example"
     assert wine.reviews.count() == 2
+
+    viewer = django_user_model.objects.create_user("review-viewer")
+    client.force_login(viewer)
     wines_html = client.get("/wines/").content.decode()
     assert 'data-current-score="3.5"' in wines_html
     assert 'style="--rating:' not in wines_html

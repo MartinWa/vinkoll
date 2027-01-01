@@ -5,6 +5,7 @@ import uuid
 from django.db import transaction
 
 from cellar.models import InventoryEvent, InventoryOperation
+from cellar.services import ChangedReceiptError
 
 from ..contract import ApiError, envelope
 
@@ -32,9 +33,10 @@ def run_write(request, kind, service, **kwargs):
     and writes nothing. cellar/services deliberately derives a replacement
     token when a key exists with a different fingerprint (browser drafts); that
     surfaces here as ``operation.token != key`` and is rolled back, because the
-    API promises strict replay semantics. The service calls are themselves
-    atomic, so the outer block nests as a savepoint and the rollback undoes
-    the whole write.
+    API promises strict replay semantics. Changed input that fails validation
+    before an operation can be returned raises ``ChangedReceiptError`` for the
+    same response. The service calls are themselves atomic, so the outer block
+    nests as a savepoint and the rollback undoes the whole write.
     """
     key, supplied = idempotency_key(request)
     if supplied:
@@ -52,7 +54,7 @@ def run_write(request, kind, service, **kwargs):
                 # receipt() derived a replacement token: the key exists with a
                 # different fingerprint. Roll back and answer 409.
                 raise _IdempotencyConflict
-    except _IdempotencyConflict:
+    except _IdempotencyConflict, ChangedReceiptError:
         raise ApiError(
             409,
             "idempotency_key_reused",

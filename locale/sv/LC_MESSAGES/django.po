@@ -871,3 +871,42 @@ msgstr "Token skapad. Kopiera hemligheten nu; den visas inte igen."
 
 msgid "Token revoked."
 msgstr "Token återkallad."
+
+msgid "Default location"
+msgstr "Standardplats"
+
+msgid "No default"
+msgstr "Ingen standardplats"
+
+msgid "Default location saved."
+msgstr "Standardplatsen har sparats."
+
+msgid "You already have a review for this wine. Edit your existing review instead."
+msgstr "Du har redan en recension för det här vinet. Redigera din befintliga recension i stället."
+
+msgid "Edit review"
+msgstr "Redigera recension"
+
+msgid "View %(name)s"
+msgstr "Visa %(name)s"
+
+msgid "Edit review for %(name)s"
+msgstr "Redigera recension för %(name)s"
+
+msgid "Title"
+msgstr "Titel"
+
+msgid "Wine added"
+msgstr "Vin tillagt"
+
+msgid "Bottle added"
+msgstr "Flaska tillagd"
+
+msgid "Sort"
+msgstr "Sortera"
+
+msgid "Apply filters"
+msgstr "Tillämpa filter"
+
+msgid "No wines match your search or filters."
+msgstr "Inga viner matchar sökningen eller filtren."

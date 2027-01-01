@@ -71,6 +71,51 @@ function setupQuickReviewDialog() {
   };
 }
 
+function setupWineDefaults() {
+  const data = document.getElementById('wine-defaults');
+  const select = document.getElementById('id_wine');
+  const vintage = document.getElementById('id_vintage_year');
+  const price = document.getElementById('id_purchase_price');
+  const form = select?.form;
+  if (!data || !select || !vintage || !price || !form || initialized.has(select)) return;
+  let defaults;
+  try { defaults = JSON.parse(data.textContent); } catch { return; }
+  initialized.add(select);
+  // Keep edit state per field across validation and recovery. Older drafts have
+  // no flags, so compare each value with the selected wine's default instead.
+  const target = new URL(form.getAttribute('action') || window.location.href, window.location.href);
+  const savedEdited = readDraft(prefix + target.pathname + target.search)?.wineDefaultsEdited || {};
+  const preserveSubmitted = form.querySelector('.errorlist, .draft-status:not([hidden])');
+  const selectedDefaults = defaults[select.value] || {};
+  const matchesDefault = (field, value) => {
+    const current = field.value.trim();
+    const expected = String(value ?? '');
+    if (!current || !expected) return current === expected;
+    const currentNumber = Number(current.replace(',', '.'));
+    const expectedNumber = Number(expected.replace(',', '.'));
+    return Number.isFinite(currentNumber) && Number.isFinite(expectedNumber)
+      ? currentNumber === expectedNumber
+      : current === expected;
+  };
+  const wasEdited = (field, name) => {
+    if (typeof savedEdited[name] === 'boolean') return savedEdited[name];
+    return Boolean(preserveSubmitted) && !matchesDefault(field, selectedDefaults[name]);
+  };
+  const edited = {
+    vintage_year: wasEdited(vintage, 'vintage_year'),
+    purchase_price: wasEdited(price, 'purchase_price'),
+  };
+  // The submit handler stores this object alongside the form values.
+  form._wineDefaultsEdited = edited;
+  vintage.addEventListener('input', () => { edited.vintage_year = true; });
+  price.addEventListener('input', () => { edited.purchase_price = true; });
+  select.addEventListener('change', () => {
+    const next = defaults[select.value] || {};
+    if (!edited.vintage_year) vintage.value = next.vintage_year ?? '';
+    if (!edited.purchase_price) price.value = next.purchase_price ?? '';
+  });
+}
+
 function initializePage() {
   for (const marker of document.querySelectorAll('[data-completed-draft]')) {
     try { sessionStorage.removeItem(prefix + marker.dataset.completedDraft); } catch { /* Optional. */ }
@@ -95,6 +140,8 @@ function initializePage() {
       });
     }
     const draft = readDraft(key);
+    const retryActions = form.querySelector('[data-retry-actions]');
+    if (retryActions && form.querySelector('.errorlist')) retryActions.hidden = false;
     // Restore only on a new GET form; validation responses already contain the submitted values.
     if (draft && !form.querySelector('.errorlist')) {
       for (const [name, value] of draft.entries) {
@@ -108,15 +155,21 @@ function initializePage() {
       }
       const notice = form.querySelector('.draft-status');
       if (notice) notice.hidden = false;
+      if (retryActions) retryActions.hidden = false;
     }
     form.addEventListener('submit', () => {
       const entries = [...new FormData(form)].filter(([name, value]) =>
         name !== 'csrfmiddlewaretoken' && !name.toLowerCase().includes('password') && typeof value === 'string');
       try {
-        sessionStorage.setItem(key, JSON.stringify({entries, token: form.elements.token?.value || null}));
+        sessionStorage.setItem(key, JSON.stringify({
+          entries,
+          token: form.elements.token?.value || null,
+          wineDefaultsEdited: form._wineDefaultsEdited,
+        }));
       } catch { /* The session-expired page also displays the submitted values. */ }
     });
   }
+  setupWineDefaults();
   for (const button of document.querySelectorAll('[data-copy]')) {
     if (initialized.has(button)) continue;
     initialized.add(button);

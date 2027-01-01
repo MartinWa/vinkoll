@@ -91,6 +91,7 @@ def initial(product):
         "region": product.origin,
         "grapes_text": ", ".join(product.grapes),
         "volume_ml": product.volume_ml or 750,
+        "vintage_year": product.vintage,
     }
 
 
