@@ -516,7 +516,7 @@ def wine_detail(request, pk):
 def bottle_add(request):
     scope = location_scope(request)
     selected_wine = None
-    selected_value = request.GET.get("wine") or request.POST.get("wine", "")
+    selected_value = request.POST.get("wine") or request.GET.get("wine", "")
     if selected_value.isascii() and selected_value.isdecimal() and len(selected_value) <= 19:
         selected_id = int(selected_value)
         if selected_id <= 2**63 - 1:
@@ -839,7 +839,10 @@ def default_location_save(request):
         preferences = UserCellarSettings(user=request.user)
     form = DefaultLocationForm(request.POST, instance=preferences)
     if form.is_valid():
-        form.save()
+        UserCellarSettings.objects.update_or_create(
+            user=request.user,
+            defaults={"default_location": form.cleaned_data["default_location"]},
+        )
         saved(request, _("Default location saved."))
         return redirect("settings")
     return render(

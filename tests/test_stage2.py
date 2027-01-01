@@ -184,6 +184,33 @@ def test_review_edit_selects_the_saved_score(client, actor, wine, score):
     assert selected == [f"{score:g}/5"]
 
 
+@pytest.mark.parametrize(
+    ("score", "visible_score"),
+    [(Decimal("3.0"), "3/5"), (Decimal("3.5"), "3,5/5")],
+)
+def test_own_review_keeps_score_visible_and_accessible(
+    client, actor, stocked, wine, score, visible_score
+):
+    append_review(
+        token=uuid4(),
+        actor=actor,
+        wine_id=wine.pk,
+        date=date(2026, 11, 10),
+        score=score,
+        notes="Saved score",
+    )
+    client.force_login(actor)
+
+    for url in ("/", "/wines/", f"/wines/{wine.pk}/"):
+        html = client.get(url).content.decode()
+        rating = re.search(r'<span class="rating-text">(.*?)</span>', html, re.S).group(1)
+        label = re.search(r'class="rating-trigger"[^>]*aria-label="([^"]+)"', html, re.S).group(1)
+
+        assert rating == f"{visible_score} · Redigera recension"
+        assert visible_score.removesuffix("/5") in label
+        assert "Redigera recension" in label
+
+
 @pytest.mark.parametrize("reason", ["gift", "loss", "adjustment"])
 def test_removal_is_separate_from_consumption_and_safe_to_retry(
     client, actor, stocked, wine, reason

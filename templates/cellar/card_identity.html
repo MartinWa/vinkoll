@@ -11,9 +11,9 @@
     <a href="{% if wine.user_review %}{% url 'review_edit' wine.pk wine.user_review.pk %}{% else %}{% url 'review_add' wine.pk %}{% endif %}{{ review_context_suffix }}"
        class="rating-trigger"
        {% if not wine.user_review %}data-star-review data-wine-name="{{ wine.name }}" data-review-url="{% url 'review_add' wine.pk %}{{ review_context_suffix }}" data-token="{{ wine.review_token }}" data-current-score="{% if wine.display_score != None %}{{ wine.display_score|unlocalize }}{% endif %}"{% endif %}
-       aria-label="{% if wine.user_review %}{% blocktranslate with name=wine.name %}Edit review for {{ name }}{% endblocktranslate %}{% elif wine.display_score != None %}{% blocktranslate with name=wine.name score=wine.display_score|floatformat:'-1' %}Review {{ name }}, rated {{ score }} out of 5{% endblocktranslate %}{% else %}{% blocktranslate with name=wine.name %}Review {{ name }}{% endblocktranslate %}{% endif %}">
+       aria-label="{% if wine.display_score != None %}{% blocktranslate with name=wine.name score=wine.display_score|floatformat:'-1' %}Review {{ name }}, rated {{ score }} out of 5{% endblocktranslate %}{% if wine.user_review %} · {% translate 'Edit review' %}{% endif %}{% elif wine.user_review %}{% blocktranslate with name=wine.name %}Edit review for {{ name }}{% endblocktranslate %}{% else %}{% blocktranslate with name=wine.name %}Review {{ name }}{% endblocktranslate %}{% endif %}">
       <span class="stars-display" aria-hidden="true">{% for n in '12345' %}<span class="star{% if wine.display_score != None and forloop.counter <= wine.display_score %} is-full{% endif %}">★</span>{% endfor %}</span>
-      <span class="rating-text">{% if wine.user_review %}{% translate 'Edit review' %}{% elif wine.display_score != None %}{{ wine.display_score|floatformat:'-1' }}/5{% else %}{% translate 'Rate' %}{% endif %}</span>
+      <span class="rating-text">{% if wine.display_score != None %}{{ wine.display_score|floatformat:'-1' }}/5{% if wine.user_review %} · {% translate 'Edit review' %}{% endif %}{% elif wine.user_review %}{% translate 'Edit review' %}{% else %}{% translate 'Rate' %}{% endif %}</span>
     </a>
     {% if wine.product_url %}<a class="retailer-link" href="{{ wine.product_url }}" target="_blank" rel="noopener noreferrer">Systembolaget ↗</a>{% endif %}
   </div>

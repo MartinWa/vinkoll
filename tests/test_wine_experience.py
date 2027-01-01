@@ -1,11 +1,17 @@
 import json
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from decimal import Decimal
+from threading import Barrier
+from unittest.mock import patch
 from uuid import uuid4
 
 import pytest
+from django.db import connections
+from django.test import Client
 from django.utils import timezone
 
+from cellar.forms import DefaultLocationForm
 from cellar.models import Bottle, Location, Wine
 from cellar.services import add_bottles
 from core.models import UserCellarSettings
@@ -74,6 +80,28 @@ def test_detail_bottle_add_prefills_and_submitted_values_win(client, actor, wine
     )
     assert direct.status_code == 302
     assert direct.url.startswith(f"/wines/{wine.pk}/")
+
+
+def test_detail_bottle_add_redirects_to_the_submitted_wine(client, actor, wine):
+    other = Wine.objects.create(name="Other wine")
+    client.force_login(actor)
+    url = client.get(f"/wines/{wine.pk}/").context["bottle_add_url"]
+
+    response = client.post(
+        url,
+        {
+            "token": str(uuid4()),
+            "wine": other.pk,
+            "quantity": 1,
+            "vintage_year": "",
+            "purchase_price": "",
+        },
+    )
+
+    assert response.status_code == 302
+    assert response.url.startswith(f"/wines/{other.pk}/")
+    assert other.bottles.count() == 1
+    assert wine.bottles.count() == 0
 
 
 def test_general_bottle_add_provides_defaults_for_selector_changes(client, actor, wine):
@@ -168,6 +196,39 @@ def test_default_location_is_per_user_and_explicit_scope_wins(
     location.archived = True
     location.save(update_fields=["archived"])
     assert client.get("/").context["scope"] == "all"
+
+
+@pytest.mark.django_db(transaction=True)
+def test_concurrent_first_default_location_saves_both_succeed(actor, location):
+    clients = []
+    for _ in range(2):
+        client = Client(raise_request_exception=False)
+        client.force_login(actor)
+        clients.append(client)
+
+    barrier = Barrier(2)
+    original_is_valid = DefaultLocationForm.is_valid
+
+    def synchronized_is_valid(form):
+        valid = original_is_valid(form)
+        barrier.wait(timeout=5)
+        return valid
+
+    def save(client):
+        try:
+            return client.post(
+                "/settings/default-location/", {"default_location": location.pk}
+            ).status_code
+        finally:
+            connections.close_all()
+
+    with patch.object(DefaultLocationForm, "is_valid", synchronized_is_valid):
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            statuses = list(pool.map(save, clients))
+
+    assert statuses == [302, 302]
+    preferences = UserCellarSettings.objects.get(user=actor)
+    assert preferences.default_location == location
 
 
 def test_default_location_selector_autosaves_and_keeps_nojs_fallback(client, actor):
